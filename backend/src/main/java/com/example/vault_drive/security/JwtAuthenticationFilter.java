@@ -51,6 +51,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
             return bearerToken.substring(7);
         }
+        // Không đọc query param "token" làm JWT đối với endpoint xác thực email
+        if ("/api/auth/verify-email".equals(request.getRequestURI())) {
+            return null;
+        }
         String queryToken = request.getParameter("token");
         if (StringUtils.hasText(queryToken)) {
             return queryToken;

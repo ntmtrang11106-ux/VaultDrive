@@ -34,5 +34,6 @@ dist/
 .project
 .settings
 .DS_Store
-Thumbs.dbnginx_logs/
+Thumbs.db
+nginx_logs/
 nginx_logs/

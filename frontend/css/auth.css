@@ -259,7 +259,12 @@ body {
 /* Chữ thông báo lỗi màu đỏ */
 .error-message {
   color: var(--error-color);
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 10px 12px;
   font-size: 13px;
+  line-height: 1.5;
   margin-bottom: 15px;
   text-align: center;
   display: none;
@@ -281,11 +286,79 @@ body {
 }
 
 .success-message {
-  color: var(--success-color);
+  color: #047857;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 8px;
+  padding: 10px 12px;
   font-size: 13px;
+  line-height: 1.5;
   margin-bottom: 15px;
   text-align: center;
   display: none;
+}
+
+/* --- TRANG XÁC THỰC EMAIL --- */
+.verify-status-container {
+  text-align: center;
+  padding: 8px 0 4px;
+}
+
+.verify-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.verify-spinner {
+  width: 44px;
+  height: 44px;
+  border: 3px solid #e5e7eb;
+  border-top-color: var(--primary-color);
+  border-radius: 50%;
+  animation: spin 0.8s ease-in-out infinite;
+  margin-bottom: 4px;
+}
+
+.verify-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  margin-bottom: 2px;
+}
+
+.verify-icon.success {
+  color: var(--success-color);
+  background-color: #ecfdf5;
+}
+
+.verify-icon.error {
+  color: var(--error-color);
+  background-color: #fef2f2;
+}
+
+.verify-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.verify-desc {
+  font-size: 14px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin: 0 0 8px;
+}
+
+.btn-link {
+  text-decoration: none;
+  margin-top: 4px;
 }
 
 .loader {
