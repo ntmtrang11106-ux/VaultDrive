@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VaultDrive - Lưu trữ an toàn & Chia sẻ tệp thông minh</title>
+
+  <!-- Google Fonts (Inter) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <!-- Landing Page CSS -->
+  <link rel="stylesheet" href="css/landing.css?v=1.0" />
+</head>
+
+<body>
+  <!-- ================================================================
+         1. NAVBAR
+    ================================================================= -->
+  <header class="landing-nav-wrap">
+    <div class="landing-nav">
+      <!-- Logo -->
+      <a href="index.html" class="brand-link">
+        <div class="brand-icon-box">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path
+              d="M17.5 19C19.9853 19 22 16.9853 22 14.5C22 12.1325 20.176 10.2077 17.8596 10.0116C17.4326 6.64368 14.5683 4 11 4C7.13401 4 4 7.13401 4 11C4 11.2372 4.01174 11.4716 4.03454 11.7027C2.29063 12.1818 1 13.784 1 15.6667C1 17.5076 2.79086 19 5 19H17.5Z"
+              stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="brand-info">
+          <span class="brand-title">VaultDrive</span>
+          <span class="brand-subtitle">LƯU TRỮ BẢO MẬT</span>
+        </div>
+      </a>
+
+      <!-- Navigation Menu -->
+      <ul class="nav-links">
+        <li class="nav-item"><a href="#features">Tính năng</a></li>
+        <li class="nav-item"><a href="#security">Bảo mật</a></li>
+        <li class="nav-item"><a href="#how-it-works">Cách hoạt động</a></li>
+      </ul>
+
+      <!-- Action Buttons -->
+      <div class="nav-actions">
+        <a href="login.html" class="btn-nav-login" id="navLoginBtn">Đăng nhập</a>
+        <a href="register.html" class="btn-nav-register" id="navRegisterBtn">
+          <span>Đăng ký miễn phí</span>
+          <i class="ph ph-arrow-right"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================================================================
+         2. HERO SECTION (HÌNH 1)
+    ================================================================= -->
+  <section class="hero-section">
+    <!-- Cột trái: Tiêu đề, giới thiệu và nút kêu gọi hành động -->
+    <div class="hero-content">
+      <div class="hero-badge">
+        <i class="ph-fill ph-shield-check"></i>
+        <span>Dữ liệu của bạn, luôn thuộc về bạn</span>
+      </div>
+
+      <h1 class="hero-title">
+        Lưu trữ an toàn.<br />
+        Chia sẻ <span class="accent-blue">thật dễ dàng.</span>
+      </h1>
+
+      <p class="hero-desc">
+        Không gian lưu trữ tệp bảo mật cho cá nhân và đội nhóm. Truy cập mọi nơi,
+        cộng tác tức thì và toàn quyền kiểm soát dữ liệu.
+      </p>
+
+      <div class="hero-cta-group">
+        <a href="register.html" class="btn-primary-hero" id="heroCtaBtn">
+          <span>Đăng ký miễn phí</span>
+          <i class="ph ph-arrow-right"></i>
+        </a>
+        <a href="#features" class="btn-secondary-hero">
+          Khám phá tính năng
+        </a>
+      </div>
+
+      <div class="hero-trust-list">
+        <div class="trust-item">
+          <i class="ph-bold ph-check"></i>
+          <span>Miễn phí 10 GB</span>
+        </div>
+        <div class="trust-item">
+          <i class="ph-bold ph-check"></i>
+          <span>Không cần thẻ</span>
+        </div>
+        <div class="trust-item">
+          <i class="ph-bold ph-check"></i>
+          <span>Thiết lập trong 2 phút</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cột phải: Mô phỏng giao diện Dashboard chuẩn VaultDrive -->
+    <div class="hero-mockup-wrapper">
+      <!-- Floating Chip Trên Phải: Đã mã hóa AES-256 -->
+      <div class="floating-chip top-right">
+        <div class="chip-icon green">
+          <i class="ph-fill ph-shield-check"></i>
+        </div>
+        <div class="chip-text">
+          <span class="chip-text-main">Đã mã hóa</span>
+          <span class="chip-text-sub">AES-256</span>
+        </div>
+      </div>
+
+      <!-- Dashboard Card Mockup -->
+      <div class="dashboard-mockup-card">
+        <!-- Mockup Top Bar -->
+        <div class="mockup-header">
+          <div class="mockup-header-left">
+            <div class="mockup-mini-logo">
+              <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path
+                  d="M17.5 19C19.9853 19 22 16.9853 22 14.5C22 12.1325 20.176 10.2077 17.8596 10.0116C17.4326 6.64368 14.5683 4 11 4C7.13401 4 4 7.13401 4 11C4 11.2372 4.01174 11.4716 4.03454 11.7027C2.29063 12.1818 1 13.784 1 15.6667C1 17.5076 2.79086 19 5 19H17.5Z"
+                  stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+            <div class="mockup-search-box">
+              <i class="ph ph-magnifying-glass"></i>
+              <span>Tìm kiếm tệp...</span>
+            </div>
+          </div>
+          <div class="mockup-header-right">
+            <div class="mockup-action-icon">
+              <i class="ph ph-bell"></i>
+            </div>
+            <div class="mockup-avatar-chip">TN</div>
+          </div>
+        </div>
+
+        <!-- Mockup Body -->
+        <div class="mockup-body">
+          <!-- Sidebar -->
+          <div class="mockup-sidebar">
+            <button type="button" class="mockup-upload-btn">
+              <i class="ph-bold ph-plus"></i>
+              <span>Tải lên</span>
+            </button>
+            <ul class="mockup-nav-list">
+              <li class="mockup-nav-item active">
+                <i class="ph-fill ph-folder"></i>
+                <span>Tệp của tôi</span>
+              </li>
+              <li class="mockup-nav-item">
+                <i class="ph ph-users"></i>
+                <span>Được chia sẻ</span>
+              </li>
+              <li class="mockup-nav-item">
+                <i class="ph ph-trash"></i>
+                <span>Thùng rác</span>
+              </li>
+            </ul>
+            <div class="mockup-storage-box">
+              <div class="storage-label">
+                <span>Bộ nhớ</span>
+                <span>1.4 GB / 10 GB</span>
+              </div>
+              <div class="storage-bar-outer">
+                <div class="storage-bar-inner"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Main Area -->
+          <div class="mockup-main">
+            <div class="mockup-section-title">THƯ MỤC CỦA BẠN</div>
+            <div class="mockup-grid-folders">
+              <!-- Folder 1 -->
+              <div class="mockup-folder-card">
+                <div class="folder-card-top">
+                  <i class="ph-fill ph-folder"></i>
+                  <span class="mockup-badge">Đã chia sẻ</span>
+                </div>
+                <div class="mockup-folder-name" title="Toán ứng dụng CNTT">Toán ứng dụng CNTT</div>
+              </div>
+              <!-- Folder 2 -->
+              <div class="mockup-folder-card">
+                <div class="folder-card-top">
+                  <i class="ph-fill ph-folder" style="color: #6366f1;"></i>
+                  <span class="mockup-badge" style="background: #f1f5f9; color: #475569;">Riêng tư</span>
+                </div>
+                <div class="mockup-folder-name" title="Dự án PBL4 VaultDrive">Dự án PBL4</div>
+              </div>
+            </div>
+
+            <div class="mockup-section-title">TỆP TIN GẦN ĐÂY</div>
+            <div class="mockup-grid-files">
+              <!-- File 1: DOC -->
+              <div class="mockup-file-card">
+                <div class="file-icon-square doc">
+                  <i class="ph-fill ph-file-doc"></i>
+                </div>
+                <div class="mockup-file-title">BÁO CÁO PBL.docx</div>
+                <div class="mockup-file-meta">2.4 MB · 10 phút trước</div>
+              </div>
+              <!-- File 2: PDF -->
+              <div class="mockup-file-card">
+                <div class="file-icon-square pdf">
+                  <i class="ph-fill ph-file-pdf"></i>
+                </div>
+                <div class="mockup-file-title">CTDICH.pdf</div>
+                <div class="mockup-file-meta">3.5 MB · Hôm qua</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Chip Dưới Trái: Đang cộng tác -->
+      <div class="floating-chip bottom-left">
+        <div class="chip-icon blue">
+          <i class="ph-fill ph-users"></i>
+        </div>
+        <div class="chip-text">
+          <span class="chip-text-main">Đang cộng tác</span>
+          <span class="chip-text-sub">7 người trực tuyến</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+         3. FEATURES SECTION (HÌNH 2)
+    ================================================================= -->
+  <section class="features-section" id="features">
+    <div class="features-container">
+      <span class="section-tag" id="security">MỌI THỨ BẠN CẦN</span>
+      <h2 class="section-title">
+        Đơn giản để sử dụng.<br />
+        Mạnh mẽ để bảo vệ.
+      </h2>
+      <p class="section-subtitle">
+        VaultDrive kết hợp trải nghiệm liền mạch với lớp bảo mật chuẩn doanh nghiệp.
+      </p>
+
+      <div class="features-grid">
+        <!-- Card 1: Bảo mật nhiều lớp -->
+        <div class="feature-card">
+          <div class="feature-icon-wrapper blue">
+            <i class="ph-fill ph-shield-check"></i>
+          </div>
+          <h3 class="feature-card-title">Bảo mật nhiều lớp</h3>
+          <p class="feature-card-desc">
+            Mã hóa đầu cuối, xác thực hai bước và kiểm soát phiên đăng nhập giúp dữ liệu luôn an toàn.
+          </p>
+        </div>
+
+        <!-- Card 2: Cộng tác linh hoạt -->
+        <div class="feature-card">
+          <div class="feature-icon-wrapper green">
+            <i class="ph-fill ph-users"></i>
+          </div>
+          <h3 class="feature-card-title">Cộng tác linh hoạt</h3>
+          <p class="feature-card-desc">
+            Chia sẻ với đúng người, phân quyền xem hoặc chỉnh sửa và làm việc nhóm trong thời gian thực.
+          </p>
+        </div>
+
+        <!-- Card 3: Không lo mất tệp -->
+        <div class="feature-card">
+          <div class="feature-icon-wrapper purple">
+            <i class="ph-fill ph-clock-counter-clockwise"></i>
+          </div>
+          <h3 class="feature-card-title">Không lo mất tệp</h3>
+          <p class="feature-card-desc">
+            Lịch sử phiên bản và khôi phục tệp đã xóa giúp bạn luôn có phương án quay lại khi cần.
+          </p>
+        </div>
+
+        <!-- Card 4: Chia sẻ thông minh -->
+        <div class="feature-card">
+          <div class="feature-icon-wrapper orange">
+            <i class="ph-fill ph-link-simple-horizontal"></i>
+          </div>
+          <h3 class="feature-card-title">Chia sẻ thông minh</h3>
+          <p class="feature-card-desc">
+            Tạo liên kết có mật khẩu, ngày hết hạn và giới hạn lượt tải xuống chỉ trong vài giây.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+         4. HOW IT WORKS / STEPS (HÌNH 3)
+    ================================================================= -->
+  <section class="steps-section" id="how-it-works">
+    <div class="steps-container">
+      <span class="section-tag">BẮT ĐẦU NHANH CHÓNG</span>
+      <h2 class="section-title">Ba bước để tệp luôn trong tầm tay</h2>
+
+      <div class="steps-grid">
+        <!-- Step 1 -->
+        <div class="step-card">
+          <div class="step-header">
+            <div class="step-icon-box">
+              <i class="ph-bold ph-upload-simple"></i>
+            </div>
+            <span class="step-watermark">01</span>
+          </div>
+          <h3 class="step-title">Tải tệp lên</h3>
+          <p class="step-desc">
+            Kéo thả tệp và thư mục của bạn, VaultDrive tự động sắp xếp và đồng bộ.
+          </p>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="step-card">
+          <div class="step-header">
+            <div class="step-icon-box">
+              <i class="ph-bold ph-users"></i>
+            </div>
+            <span class="step-watermark">02</span>
+          </div>
+          <h3 class="step-title">Mời đội nhóm</h3>
+          <p class="step-desc">
+            Thêm thành viên và chọn quyền truy cập phù hợp cho từng thư mục.
+          </p>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="step-card">
+          <div class="step-header">
+            <div class="step-icon-box">
+              <i class="ph-bold ph-link"></i>
+            </div>
+            <span class="step-watermark">03</span>
+          </div>
+          <h3 class="step-title">Làm việc mọi nơi</h3>
+          <p class="step-desc">
+            Truy cập, chia sẻ và cộng tác an toàn trên mọi thiết bị.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+         5. CTA BANNER SECTION (HÌNH 4)
+    ================================================================= -->
+  <section class="cta-banner-section" id="register-cta">
+    <div class="cta-banner-container">
+      <div class="cta-banner-card">
+        <!-- Cloud Icon -->
+        <div class="cta-cloud-logo">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path
+              d="M17.5 19C19.9853 19 22 16.9853 22 14.5C22 12.1325 20.176 10.2077 17.8596 10.0116C17.4326 6.64368 14.5683 4 11 4C7.13401 4 4 7.13401 4 11C4 11.2372 4.01174 11.4716 4.03454 11.7027C2.29063 12.1818 1 13.784 1 15.6667C1 17.5076 2.79086 19 5 19H17.5Z"
+              stroke="#1a66ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+
+        <h2 class="cta-banner-title">
+          Sẵn sàng để tệp của bạn<br />
+          được bảo vệ tốt hơn?
+        </h2>
+
+        <p class="cta-banner-subtitle">
+          Bắt đầu với 10 GB miễn phí. Nâng cấp bất cứ khi nào bạn cần.
+        </p>
+
+        <div>
+          <a href="register.html" class="btn-cta-white" id="ctaBannerBtn">
+            <span>Đăng ký miễn phí</span>
+            <i class="ph ph-arrow-right"></i>
+          </a>
+        </div>
+
+        <div class="cta-subtext">
+          Không cần thẻ tín dụng · Hủy bất cứ lúc nào
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+         6. FOOTER
+    ================================================================= -->
+  <footer class="landing-footer">
+    <div class="footer-container">
+      <div class="footer-brand">
+        <div class="brand-icon-box" style="width: 32px; height: 32px; border-radius: 9px;">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="width: 18px; height: 18px;">
+            <path
+              d="M17.5 19C19.9853 19 22 16.9853 22 14.5C22 12.1325 20.176 10.2077 17.8596 10.0116C17.4326 6.64368 14.5683 4 11 4C7.13401 4 4 7.13401 4 11C4 11.2372 4.01174 11.4716 4.03454 11.7027C2.29063 12.1818 1 13.784 1 15.6667C1 17.5076 2.79086 19 5 19H17.5Z"
+              stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <span style="font-weight: 700; color: #0f172a; font-size: 16px;">VaultDrive</span>
+        <span class="footer-copyright">© 2026 VaultDrive. Bản quyền thuộc về đồ án PBL4.</span>
+      </div>
+
+      <div class="footer-links">
+        <a href="#features" class="footer-link">Tính năng</a>
+        <a href="#security" class="footer-link">Bảo mật</a>
+        <a href="login.html" class="footer-link">Đăng nhập</a>
+        <a href="register.html" class="footer-link">Đăng ký</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================================================================
+         7. CLIENT-SIDE SCRIPT: XỬ LÝ TRẠNG THÁI ĐĂNG NHẬP THÔNG MINH
+    ================================================================= -->
+  <script>
+    (function () {
+      // Kiểm tra xem người dùng đã đăng nhập chưa
+      const token = localStorage.getItem("jwt_token") || localStorage.getItem("token");
+      const userEmail = localStorage.getItem("user_email") || "";
+
+      if (token) {
+        // 1. Cập nhật nút trên Header
+        const navLoginBtn = document.getElementById("navLoginBtn");
+        const navRegisterBtn = document.getElementById("navRegisterBtn");
+        const heroCtaBtn = document.getElementById("heroCtaBtn");
+        const ctaBannerBtn = document.getElementById("ctaBannerBtn");
+
+        if (navLoginBtn) {
+          navLoginBtn.textContent = "Đăng xuất";
+          navLoginBtn.href = "javascript:void(0)";
+          navLoginBtn.addEventListener("click", () => {
+            localStorage.removeItem("jwt_token");
+            localStorage.removeItem("token");
+            localStorage.removeItem("user_email");
+            localStorage.removeItem("user_role");
+            localStorage.removeItem("user_fullname");
+            localStorage.removeItem("mock_user_profile");
+            window.location.reload();
+          });
+        }
+
+        if (navRegisterBtn) {
+          navRegisterBtn.innerHTML = `<span>Vào Dashboard</span> <i class="ph ph-arrow-right"></i>`;
+          navRegisterBtn.href = "dashboard.html";
+        }
+
+        if (heroCtaBtn) {
+          heroCtaBtn.innerHTML = `<span>Đi tới Dashboard của bạn</span> <i class="ph ph-arrow-right"></i>`;
+          heroCtaBtn.href = "dashboard.html";
+        }
+
+        if (ctaBannerBtn) {
+          ctaBannerBtn.innerHTML = `<span>Vào không gian lưu trữ</span> <i class="ph ph-arrow-right"></i>`;
+          ctaBannerBtn.href = "dashboard.html";
+        }
+
+        // Cập nhật avatar chip trong mockup nếu có email
+        const avatarChip = document.querySelector(".mockup-avatar-chip");
+        if (avatarChip && userEmail) {
+          avatarChip.textContent = userEmail.substring(0, 2).toUpperCase();
+          avatarChip.title = userEmail;
+        }
+      }
+    })();
+  </script>
+</body>
+
+</html>

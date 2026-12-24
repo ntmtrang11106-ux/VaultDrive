@@ -4181,3 +4181,472 @@ body.preview-standalone-page .preview-code-body {
     flex-shrink: 0 !important;
   }
 }
+
+/* ================================================================
+   REQUEST ACCESS (BẠN CẦN CÓ QUYỀN TRUY CẬP) - GOOGLE DRIVE STYLE
+================================================================ */
+.request-access-screen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: #ffffff;
+  z-index: 999999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  box-sizing: border-box;
+}
+
+.request-access-card {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+}
+
+.request-access-title {
+  font-size: 32px;
+  font-weight: 500;
+  color: #1f1f1f;
+  margin: 0 0 12px 0;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+}
+
+.request-access-desc {
+  font-size: 14px;
+  color: #444746;
+  line-height: 1.5;
+  margin: 0 0 24px 0;
+}
+
+.request-access-desc a {
+  color: #0b57d0;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.request-access-desc a:hover {
+  text-decoration: underline;
+}
+
+.request-access-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.access-role-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 15px;
+  color: #1f1f1f;
+}
+
+.access-role-item input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #747775;
+  border-radius: 50%;
+  outline: none;
+  cursor: pointer;
+  margin: 0;
+  position: relative;
+  display: grid;
+  place-content: center;
+  transition: all 0.2s ease;
+}
+
+.access-role-item input[type="radio"]:checked {
+  border-color: var(--primary-color, #1a66ff);
+}
+
+.access-role-item input[type="radio"]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary-color, #1a66ff);
+  transform: scale(0);
+  transition: 0.15s transform ease-in-out;
+}
+
+.access-role-item input[type="radio"]:checked::before {
+  transform: scale(1);
+}
+
+.request-access-textarea-wrap {
+  margin-bottom: 24px;
+}
+
+.request-access-textarea {
+  width: 100%;
+  min-height: 85px;
+  padding: 12px 14px;
+  border: 1px solid #747775;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #1f1f1f;
+  font-family: inherit;
+  resize: vertical;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.request-access-textarea:focus {
+  border-color: var(--primary-color, #1a66ff);
+  box-shadow: 0 0 0 2px rgba(26, 102, 255, 0.18);
+}
+
+.request-access-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 40px;
+}
+
+.btn-request-access-submit {
+  background: var(--primary-color, #1a66ff);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  padding: 11px 24px;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 4px 12px rgba(26, 102, 255, 0.22);
+}
+
+.btn-request-access-submit:hover {
+  background: var(--primary-hover, #0052cc);
+  box-shadow: 0 6px 16px rgba(26, 102, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+.btn-request-access-submit:disabled {
+  background: #e0e2ec;
+  color: #8e9099;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.request-access-footer {
+  margin-top: auto;
+  padding-top: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.request-access-footer-label {
+  font-size: 13px;
+  color: #444746;
+}
+
+.request-access-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px 6px 8px;
+  border: 1px solid #c4c7c5;
+  border-radius: 20px;
+  font-size: 13px;
+  color: #1f1f1f;
+  background: #ffffff;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.request-access-user-chip:hover {
+  background: #f1f3f4;
+  border-color: var(--primary-color, #1a66ff);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+.request-access-user-chip i.user-avatar-icon {
+  font-size: 20px;
+  color: var(--primary-color, #1a66ff);
+}
+
+.request-access-user-chip .switch-icon {
+  font-size: 14px;
+  color: #5f6368;
+  margin-left: 2px;
+  transition: transform 0.2s;
+}
+
+.request-access-user-chip:hover .switch-icon {
+  transform: rotate(180deg);
+  color: var(--primary-color, #1a66ff);
+}
+
+.request-access-success-box {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  padding: 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+/* ================================================================
+   MODAL XỬ LÝ YÊU CẦU QUYỀN TRUY CẬP (ĐỒNG Ý / TỪ CHỐI)
+   ================================================================ */
+.access-decision-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(3px);
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fadeIn 0.18s ease-out;
+}
+
+.access-decision-modal {
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
+  width: 460px;
+  max-width: 95vw;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: slideUp 0.22s ease-out;
+}
+
+.access-decision-header {
+  padding: 20px 24px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #f1f3f4;
+}
+
+.access-decision-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.access-decision-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #e8f0fe;
+  color: #0b57d0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+}
+
+.access-decision-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1f1f1f;
+}
+
+.access-decision-close {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  color: #5f6368;
+  cursor: pointer;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s;
+}
+
+.access-decision-close:hover {
+  background: #f1f3f4;
+  color: #1f1f1f;
+}
+
+.access-decision-body {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.decision-info-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.decision-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+}
+
+.decision-row-label {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.decision-row-val {
+  color: #0f172a;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.decision-role-badge {
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.decision-role-badge.role-editor {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.decision-role-badge.role-viewer {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.decision-message-block {
+  background: #fff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #334155;
+  font-style: italic;
+}
+
+.decision-question {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #374151;
+  line-height: 1.5;
+}
+
+.access-decision-footer {
+  padding: 14px 24px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.btn-decision-reject {
+  padding: 9px 20px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid #dadce0;
+  background: #ffffff;
+  color: #d93025;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-decision-reject:hover {
+  background: #fce8e6;
+  border-color: #f28b82;
+}
+
+.btn-decision-approve {
+  padding: 9px 24px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  border: none;
+  background: #0b57d0;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-decision-approve:hover {
+  background: #0842a0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.btn-decision-approve:disabled,
+.btn-decision-reject:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.decision-resolved-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  margin-top: 6px;
+}
+
+.decision-resolved-box.resolved-approved {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.decision-resolved-box.resolved-rejected {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.btn-decision-done {
+  padding: 9px 24px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  border: none;
+  background: #0b57d0;
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-decision-done:hover {
+  background: #0842a0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}

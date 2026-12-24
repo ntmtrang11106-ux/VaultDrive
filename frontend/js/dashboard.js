@@ -29,13 +29,17 @@ const API_BASE_URL = "/api";
 function checkAuth() {
   const token = localStorage.getItem("jwt_token"); // Đọc token đã lưu
   if (!token) {
-    // Nếu trong URL có token hoặc fileId để xem trước thì cho phép xem mà không bị chuyển hướng sang login
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get("token") || urlParams.get("shareToken") || urlParams.get("fileId") || urlParams.get("previewFileId") || document.documentElement.classList.contains("preview-only-mode")) {
+    const hasPublicToken = !!(urlParams.get("token") || urlParams.get("shareToken"));
+
+    // Chỉ link công khai có token chia sẻ mới cho phép xem tự do mà không cần đăng nhập
+    if (hasPublicToken) {
       return null;
     }
-    // Token không tồn tại → user chưa đăng nhập hoặc đã đăng xuất
-    window.location.href = "login.html"; // Chuyển về trang login
+
+    // Các link nội bộ / link hạn chế (fileId, folderId) bắt buộc phải đăng nhập trước!
+    const returnUrl = window.location.pathname + window.location.search;
+    window.location.href = `login.html?redirect=${encodeURIComponent(returnUrl)}`;
     return null;
   }
   return token; // Token hợp lệ → trả về để dùng tiếp
@@ -168,12 +172,11 @@ async function fetchWithAuth(endpoint, options = {}) {
   // Xử lý lỗi bảo mật / phân quyền / tường lửa WAF: 403 Forbidden hoặc 429 Too Many Requests
   // GIỮ NGUYÊN NGƯỜI DÙNG TẠI TRANG, không xóa token và không chuyển hướng login
   if (response.status === 403 || response.status === 429) {
-    let msg = response.status === 429
-      ? "Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!"
-      : "Yêu cầu này bị từ chối";
-
-    // Hiển thị thẻ Toast thông báo MÀU CAM nổi ở góc DƯỚI bên phải màn hình
-    showToast(msg, "warning", "Cảnh báo bảo mật");
+    // Không hiển thị toast popup góc dưới bên phải cho lỗi 403 (bị từ chối / chưa cấp quyền)
+    // để tránh làm phiền người dùng và đã có màn hình / thông báo tương ứng xử lý
+    if (response.status === 429) {
+      showToast("Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!", "warning", "Cảnh báo bảo mật");
+    }
     return response;
   }
 

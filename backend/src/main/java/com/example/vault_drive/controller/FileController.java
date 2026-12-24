@@ -42,6 +42,12 @@ public class FileController {
         return ResponseEntity.ok(fileService.search(currentUser, query));
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<FileItemResponse> getFileDetails(@PathVariable("id") Long fileId) {
+        User currentUser = accessControlService.getCurrentUser();
+        return ResponseEntity.ok(fileService.getFileDetails(currentUser, fileId));
+    }
+
     @GetMapping("/{id}/preview")
     public ResponseEntity<Resource> previewFile(@PathVariable("id") Long fileId) throws IOException {
         User currentUser = accessControlService.getCurrentUser();
@@ -60,9 +66,17 @@ public class FileController {
                 .filename(displayName, StandardCharsets.UTF_8)
                 .build();
 
+        long fileSize = Files.size(path);
+        String dateStr = (file.getUpdatedAt() != null ? file.getUpdatedAt() : file.getCreatedAt()).toString();
+        String encodedName = java.net.URLEncoder.encode(displayName, StandardCharsets.UTF_8).replace("+", "%20");
+
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
+                .header("X-File-Name", encodedName)
+                .header("X-File-Size", String.valueOf(file.getSizeBytes() != null ? file.getSizeBytes() : fileSize))
+                .header("X-File-Date", dateStr)
+                .contentLength(fileSize)
                 .body(resource);
     }
 

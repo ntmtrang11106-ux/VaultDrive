@@ -505,6 +505,370 @@ if (!isPreviewLayoutMode) {
 
 
 // ================================================================
+// CỬA SỔ XỬ LÝ YÊU CẦU QUYỀN TRUY CẬP (ĐỒNG Ý / TỪ CHỐI)
+// ================================================================
+async function openAccessRequestDecisionModal(notif) {
+  if (!notif) return;
+  const content = notif.content || notif.message || "";
+  const safeEscape = (s) => (typeof escapeHtml === "function" ? escapeHtml(s) : String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
+
+  // 1. Trích xuất email người yêu cầu
+  let senderEmail = notif.senderEmail;
+  if (!senderEmail) {
+    const emailMatch = content.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+    senderEmail = emailMatch ? emailMatch[1] : "Người dùng";
+  }
+
+  // 2. Trích xuất tên tệp/thư mục
+  const quoteMatch = content.match(/['"‘“]([^'"’“”]+)['"’”]/);
+  const targetName = quoteMatch ? quoteMatch[1].trim() : "Mục dữ liệu";
+  const isFolder = content.toLowerCase().includes("thư mục");
+
+  // 3. Quyền yêu cầu
+  const isEdit = content.toLowerCase().includes("chỉnh sửa");
+  const permissionCode = isEdit ? "EDIT" : "VIEW";
+  const permissionLabel = isEdit ? "Người chỉnh sửa" : "Người xem";
+
+  // 4. Lời nhắn (nếu có)
+  const msgMatch = content.match(/Lời nhắn:\s*["“']?([^"”']+)["”']?/i);
+  const userMessage = msgMatch ? msgMatch[1].trim() : "";
+
+  // 5. Kiểm tra xem thông báo này đã được phê duyệt hay từ chối trước đó chưa
+  let decision = null;
+  const storageKey1 = notif.id ? ("notif_decision_" + notif.id) : null;
+  const storageKey2 = "notif_decision_" + senderEmail + "_" + targetName;
+  if (storageKey1) {
+    try {
+      const raw = localStorage.getItem(storageKey1);
+      if (raw) decision = JSON.parse(raw);
+    } catch (_) {}
+  }
+  if (!decision && storageKey2) {
+    try {
+      const raw = localStorage.getItem(storageKey2);
+      if (raw) decision = JSON.parse(raw);
+    } catch (_) {}
+  }
+
+  // Nếu chưa có trong localStorage, kiểm tra trực tiếp database xem mục này đã từng được cấp quyền cho người xin chưa
+  if (!decision) {
+    try {
+      const allItems = isFolder
+        ? [...(window.currentLoadedData?.folders || []), ...(window.currentLoadedData?.subfolders || [])]
+        : [...(window.currentLoadedData?.files || [])];
+      let matched = allItems.find(item => {
+        const name = item.fileName || item.name || item.folderName;
+        return name && name.trim().toLowerCase() === targetName.toLowerCase();
+      });
+      const tId = matched ? (matched.fileId || matched.id || matched.folderId) : null;
+      if (tId) {
+        const chkRes = await fetchWithAuth(isFolder ? `/shares/users?folderId=${tId}` : `/shares/users?fileId=${tId}`);
+        if (chkRes && chkRes.ok) {
+          const users = await chkRes.json();
+          if (Array.isArray(users)) {
+            const existingShare = users.find(u => u.recipientEmail && u.recipientEmail.toLowerCase() === senderEmail.toLowerCase());
+            if (existingShare) {
+              decision = {
+                status: "APPROVED",
+                permission: existingShare.permission === "EDIT" ? "Người chỉnh sửa" : "Người xem",
+                targetName,
+                senderEmail
+              };
+              if (storageKey1) localStorage.setItem(storageKey1, JSON.stringify(decision));
+              localStorage.setItem(storageKey2, JSON.stringify(decision));
+            }
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  const isApproved = decision && decision.status === "APPROVED";
+  const isRejected = decision && decision.status === "REJECTED";
+  const isResolved = isApproved || isRejected;
+
+  // 6. Tạo/lấy DOM modal
+  let overlay = document.getElementById("accessRequestDecisionModal");
+  if (!overlay) {
+    overlay = document.createElement("div");
+    overlay.id = "accessRequestDecisionModal";
+    overlay.className = "access-decision-overlay";
+    document.body.appendChild(overlay);
+  }
+
+  const fileIcon = isFolder ? "ph-folder" : (targetName.endsWith(".pdf") ? "ph-file-pdf" : "ph-file-text");
+
+  overlay.innerHTML = `
+    <div class="access-decision-modal">
+      <div class="access-decision-header">
+        <div class="access-decision-header-left">
+          <div class="access-decision-icon">
+            <i class="ph-bold ${isResolved ? (isApproved ? 'ph-check-circle' : 'ph-x-circle') : 'ph-user-plus'}"></i>
+          </div>
+          <h3 class="access-decision-title">Yêu cầu quyền truy cập</h3>
+        </div>
+        <button class="access-decision-close" id="btnDecisionClose" title="Đóng">
+          <i class="ph ph-x"></i>
+        </button>
+      </div>
+
+      <div class="access-decision-body">
+        <div class="decision-info-card">
+          <div class="decision-row">
+            <span class="decision-row-label">Người yêu cầu:</span>
+            <span class="decision-row-val">
+              <i class="ph-fill ph-user-circle" style="color: #0b57d0; font-size: 16px;"></i>
+              ${safeEscape(senderEmail)}
+            </span>
+          </div>
+          <div class="decision-row">
+            <span class="decision-row-label">${isFolder ? "Thư mục:" : "Tệp tin:"}</span>
+            <span class="decision-row-val">
+              <i class="ph-fill ${fileIcon}" style="color: ${isFolder ? '#f59e0b' : '#3b82f6'}; font-size: 16px;"></i>
+              ${safeEscape(targetName)}
+            </span>
+          </div>
+          <div class="decision-row">
+            <span class="decision-row-label">Quyền xin cấp:</span>
+            <span class="decision-role-badge ${isEdit ? 'role-editor' : 'role-viewer'}">
+              ${permissionLabel}
+            </span>
+          </div>
+        </div>
+
+        ${userMessage ? `
+          <div class="decision-message-block">
+            <strong>Lời nhắn:</strong> "${safeEscape(userMessage)}"
+          </div>
+        ` : ''}
+
+        ${isResolved ? (
+          isApproved ? `
+            <div class="decision-resolved-box resolved-approved">
+              <i class="ph-bold ph-check-circle" style="font-size: 24px; color: #16a34a; flex-shrink: 0; margin-top: 1px;"></i>
+              <div>
+                <div style="font-weight: 600; color: #15803d; font-size: 14.5px;">Đã chấp thuận yêu cầu</div>
+                <div style="font-size: 13px; color: #166534; margin-top: 2px;">
+                  Bạn đã đồng ý và cấp quyền <strong>${permissionLabel}</strong> cho <strong>${safeEscape(senderEmail)}</strong>.
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="decision-resolved-box resolved-rejected">
+              <i class="ph-bold ph-x-circle" style="font-size: 24px; color: #dc2626; flex-shrink: 0; margin-top: 1px;"></i>
+              <div>
+                <div style="font-weight: 600; color: #b91c1c; font-size: 14.5px;">Đã từ chối yêu cầu</div>
+                <div style="font-size: 13px; color: #991b1b; margin-top: 2px;">
+                  Bạn đã từ chối yêu cầu cấp quyền truy cập mục này cho <strong>${safeEscape(senderEmail)}</strong>.
+                </div>
+              </div>
+            </div>
+          `
+        ) : `
+          <p class="decision-question">
+            Bạn có đồng ý cấp quyền <strong>${permissionLabel}</strong> cho <strong>${safeEscape(senderEmail)}</strong> không?
+          </p>
+        `}
+
+        <div id="decisionStatusAlert" style="display: none;"></div>
+      </div>
+
+      <div class="access-decision-footer">
+        ${isResolved ? `
+          <button type="button" class="btn-decision-done" id="btnDecisionDone">
+            Đóng
+          </button>
+        ` : `
+          <button type="button" class="btn-decision-reject" id="btnDecisionReject">
+            <i class="ph-bold ph-x"></i> Từ chối
+          </button>
+          <button type="button" class="btn-decision-approve" id="btnDecisionApprove">
+            <i class="ph-bold ph-check"></i> Đồng ý
+          </button>
+        `}
+      </div>
+    </div>
+  `;
+
+  overlay.style.display = "flex";
+
+  const closeModal = () => {
+    overlay.style.display = "none";
+  };
+
+  const closeBtn = overlay.querySelector("#btnDecisionClose");
+  if (closeBtn) closeBtn.onclick = closeModal;
+  const doneBtn = overlay.querySelector("#btnDecisionDone");
+  if (doneBtn) doneBtn.onclick = closeModal;
+  overlay.onclick = (e) => {
+    if (e.target === overlay) closeModal();
+  };
+
+  const btnApprove = overlay.querySelector("#btnDecisionApprove");
+  const btnReject = overlay.querySelector("#btnDecisionReject");
+  const alertEl = overlay.querySelector("#decisionStatusAlert");
+
+  // Xử lý khi bấm ĐỒNG Ý
+  if (btnApprove) {
+    btnApprove.onclick = async () => {
+      btnApprove.disabled = true;
+      btnReject.disabled = true;
+      btnApprove.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Đang xử lý...';
+
+      try {
+        // Tìm ID tệp tin hoặc thư mục
+        let targetId = null;
+        const allItems = isFolder
+          ? [...(window.currentLoadedData?.folders || []), ...(window.currentLoadedData?.subfolders || []), ...(window.mockData?.folders || [])]
+          : [...(window.currentLoadedData?.files || []), ...(window.mockData?.files || [])];
+
+        let matched = allItems.find(item => {
+          const name = item.fileName || item.name || item.folderName;
+          return name && name.trim().toLowerCase() === targetName.toLowerCase();
+        });
+        if (matched) {
+          targetId = matched.fileId || matched.id || matched.folderId;
+        }
+
+        // Nếu chưa thấy trong cache, tìm qua API
+        if (!targetId) {
+          try {
+            const searchRes = await fetchWithAuth(`/files/search?q=${encodeURIComponent(targetName)}`);
+            if (searchRes && searchRes.ok) {
+              const sData = await searchRes.json();
+              const list = isFolder ? (sData.folders || []) : (sData.files || []);
+              const found = list.find(item => (item.fileName || item.name || '').trim().toLowerCase() === targetName.toLowerCase());
+              if (found) targetId = found.fileId || found.id || found.folderId;
+            }
+          } catch (_) {}
+        }
+
+        if (!targetId) {
+          // Thử tìm trong /folders/root
+          try {
+            const rootRes = await fetchWithAuth('/folders/root');
+            if (rootRes && rootRes.ok) {
+              const rData = await rootRes.json();
+              const list = isFolder ? (rData.subfolders || []) : (rData.files || []);
+              const found = list.find(item => (item.fileName || item.name || '').trim().toLowerCase() === targetName.toLowerCase());
+              if (found) targetId = found.fileId || found.id || found.folderId;
+            }
+          } catch (_) {}
+        }
+
+        if (!targetId) {
+          throw new Error(`Không tìm thấy ${isFolder ? "thư mục" : "tệp tin"} "${targetName}" trên hệ thống!`);
+        }
+
+        // Gọi API cấp quyền chia sẻ (chuẩn Backend: POST /api/shares)
+        const shareBody = isFolder
+          ? { folderId: targetId, recipientEmail: senderEmail, permission: permissionCode }
+          : { fileId: targetId, recipientEmail: senderEmail, permission: permissionCode };
+
+        const shareRes = await fetchWithAuth('/shares', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(shareBody)
+        });
+
+        if (!shareRes || !shareRes.ok) {
+          const err = await shareRes.json().catch(() => ({}));
+          throw new Error(err.message || "Không thể cấp quyền chia sẻ!");
+        }
+
+        // Lưu trạng thái đã phê duyệt vào localStorage để lần sau click vào sẽ nhận biết ngay
+        const decisionData = {
+          status: "APPROVED",
+          permission: permissionLabel,
+          targetName: targetName,
+          senderEmail: senderEmail,
+          timestamp: Date.now()
+        };
+        if (notif.id) localStorage.setItem("notif_decision_" + notif.id, JSON.stringify(decisionData));
+        localStorage.setItem("notif_decision_" + senderEmail + "_" + targetName, JSON.stringify(decisionData));
+
+        // Đánh dấu thông báo đã đọc
+        if (notif.id) {
+          fetchWithAuth(`/notifications/${notif.id}/read`, { method: "PATCH" }).catch(() => {});
+        }
+
+        btnApprove.innerHTML = '<i class="ph-bold ph-check"></i> Đã cấp quyền!';
+        if (alertEl) {
+          alertEl.style.display = "block";
+          alertEl.innerHTML = `<div style="background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; padding:10px 14px; border-radius:8px; font-size:13px; margin-top:8px;">Đã chấp nhận và cấp quyền thành công cho <strong>${safeEscape(senderEmail)}</strong>!</div>`;
+        }
+
+        setTimeout(() => {
+          closeModal();
+          if (typeof window.fetchNotifications === 'function') window.fetchNotifications();
+          if (typeof window.loadDashboardData === 'function') window.loadDashboardData();
+        }, 1200);
+
+      } catch (err) {
+        btnApprove.disabled = false;
+        btnReject.disabled = false;
+        btnApprove.innerHTML = '<i class="ph-bold ph-check"></i> Đồng ý';
+        if (alertEl) {
+          alertEl.style.display = "block";
+          alertEl.innerHTML = `<div style="background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:10px 14px; border-radius:8px; font-size:13px; margin-top:8px;">${safeEscape(err.message || "Lỗi khi xử lý yêu cầu!")}</div>`;
+        }
+      }
+    };
+  }
+
+  // Xử lý khi bấm TỪ CHỐI
+  if (btnReject) {
+    btnReject.onclick = async () => {
+      btnApprove.disabled = true;
+      btnReject.disabled = true;
+      btnReject.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Đang xử lý...';
+
+      try {
+        // Gửi thông báo từ chối về tài khoản người xin
+        await fetchWithAuth('/shares/reject-access-request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recipientEmail: senderEmail, itemName: `${isFolder ? "thư mục" : "tệp"} "${targetName}"` })
+        }).catch(() => {});
+
+        // Lưu trạng thái đã từ chối vào localStorage để lần sau click vào sẽ nhận biết ngay
+        const decisionData = {
+          status: "REJECTED",
+          permission: permissionLabel,
+          targetName: targetName,
+          senderEmail: senderEmail,
+          timestamp: Date.now()
+        };
+        if (notif.id) localStorage.setItem("notif_decision_" + notif.id, JSON.stringify(decisionData));
+        localStorage.setItem("notif_decision_" + senderEmail + "_" + targetName, JSON.stringify(decisionData));
+
+        // Đánh dấu thông báo đã đọc
+        if (notif.id) {
+          fetchWithAuth(`/notifications/${notif.id}/read`, { method: "PATCH" }).catch(() => {});
+        }
+
+        btnReject.innerHTML = '<i class="ph-bold ph-x"></i> Đã từ chối';
+        if (alertEl) {
+          alertEl.style.display = "block";
+          alertEl.innerHTML = `<div style="background:#f8fafc; border:1px solid #cbd5e1; color:#475569; padding:10px 14px; border-radius:8px; font-size:13px; margin-top:8px;">Đã từ chối yêu cầu của <strong>${safeEscape(senderEmail)}</strong>.</div>`;
+        }
+
+        setTimeout(() => {
+          closeModal();
+          if (typeof window.fetchNotifications === 'function') window.fetchNotifications();
+        }, 1000);
+
+      } catch (err) {
+        btnApprove.disabled = false;
+        btnReject.disabled = false;
+        btnReject.innerHTML = '<i class="ph-bold ph-x"></i> Từ chối';
+      }
+    };
+  }
+}
+window.openAccessRequestDecisionModal = openAccessRequestDecisionModal;
+
+// ================================================================
 // HÀM MỞ XEM TỆP HOẶC THƯ MỤC TỪ THÔNG BÁO (100% Client-side & API có sẵn)
 // Không cần sửa Entity / DTO hay Database
 // ================================================================
@@ -512,18 +876,25 @@ async function openNotificationTarget(notif) {
   if (!notif) return;
 
   const content = notif.content || notif.message || '';
+  const title = notif.title || '';
   let extractedName = null;
 
-  // 1. Trích xuất tên tệp/thư mục từ nội dung thông báo
-  // Mẫu 1: File 'tên.ext' đã được tải lên... hoặc "tên.ext"
-  const quoteMatch = content.match(/['"‘“]([^'"’“”]+)['"’”]/);
+  // 1. Trích xuất tên tệp/thư mục từ nội dung hoặc tiêu đề thông báo
+  // Mẫu 1: Tên nằm trong dấu ngoặc kép hoặc ngoặc đơn: "tên.ext", 'tên.ext', “tên.ext”
+  const quoteMatch = content.match(/['"‘“]([^'"’“”]+)['"’”]/) || title.match(/['"‘“]([^'"’“”]+)['"’”]/);
   if (quoteMatch && quoteMatch[1]) {
     extractedName = quoteMatch[1].trim();
   } else {
     // Mẫu 2: "... đã chia sẻ [Tên tệp] với bạn"
-    const shareMatch = content.match(/đã chia sẻ\s+(.*?)\s+với bạn/i);
+    const shareMatch = content.match(/đã chia sẻ\s+(?:tệp\s+|thư mục\s+)?(.*?)\s+với bạn/i);
     if (shareMatch && shareMatch[1]) {
       extractedName = shareMatch[1].trim();
+    } else {
+      // Mẫu 3: "... cho [tệp|thư mục] tên.ext"
+      const itemMatch = content.match(/(?:cho|tệp|thư mục)\s+([^\s,;]+(?:\.[a-zA-Z0-9]+)?)/i);
+      if (itemMatch && itemMatch[1]) {
+        extractedName = itemMatch[1].trim();
+      }
     }
   }
 
@@ -565,7 +936,31 @@ async function openNotificationTarget(notif) {
     return;
   }
 
-  // 3. Nếu chưa có trong cache: Sử dụng API tìm kiếm chuẩn có sẵn (/api/files/search)
+  // 3. Nếu chưa có trong cache: Ưu tiên tìm trong danh sách được chia sẻ (/shares/shared-with-me)
+  try {
+    if (typeof fetchWithAuth === 'function') {
+      const shareRes = await fetchWithAuth('/shares/shared-with-me');
+      if (shareRes && shareRes.ok) {
+        const sharedItems = await shareRes.json();
+        if (Array.isArray(sharedItems)) {
+          const sFile = sharedItems.find(f => f.fileId && (f.fileName || '').trim().toLowerCase() === extractedName.toLowerCase());
+          if (sFile && typeof window.openFilePreview === 'function') {
+            window.openFilePreview(sFile.fileId, sFile);
+            return;
+          }
+          const sFolder = sharedItems.find(f => f.folderId && (f.folderName || '').trim().toLowerCase() === extractedName.toLowerCase());
+          if (sFolder && typeof window.openFolder === 'function') {
+            window.openFolder(sFolder.folderId, sFolder.folderName);
+            return;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("Lỗi khi tìm tệp chia sẻ:", err);
+  }
+
+  // 4. Tìm kiếm tổng quát qua API (/api/files/search)
   try {
     if (typeof fetchWithAuth === 'function') {
       const res = await fetchWithAuth(`/files/search?q=${encodeURIComponent(extractedName)}`);
@@ -574,14 +969,12 @@ async function openNotificationTarget(notif) {
         const files = searchData.files || [];
         const folders = searchData.folders || [];
 
-        // Tìm file có tên khớp nhất
         const targetFile = files.find(f => (f.fileName || f.name || '').trim().toLowerCase() === extractedName.toLowerCase()) || files[0];
         if (targetFile && typeof window.openFilePreview === 'function') {
           window.openFilePreview(targetFile.fileId || targetFile.id, targetFile);
           return;
         }
 
-        // Hoặc thư mục nếu là thông báo thư mục
         const targetFolder = folders.find(f => (f.name || f.folderName || '').trim().toLowerCase() === extractedName.toLowerCase()) || folders[0];
         if (targetFolder && typeof window.openFolder === 'function') {
           window.openFolder(targetFolder.id || targetFolder.folderId, targetFolder.name || targetFolder.folderName);
@@ -592,6 +985,22 @@ async function openNotificationTarget(notif) {
   } catch (err) {
     console.warn("Lỗi khi tìm kiếm tệp từ thông báo:", err);
   }
+
+  // 5. Thử tìm trong /folders/root
+  try {
+    if (typeof fetchWithAuth === 'function') {
+      const rootRes = await fetchWithAuth('/folders/root');
+      if (rootRes && rootRes.ok) {
+        const rData = await rootRes.json();
+        const rFiles = rData.files || [];
+        const rf = rFiles.find(f => (f.fileName || f.name || '').trim().toLowerCase() === extractedName.toLowerCase());
+        if (rf && typeof window.openFilePreview === 'function') {
+          window.openFilePreview(rf.fileId || rf.id, rf);
+          return;
+        }
+      }
+    }
+  } catch (_) {}
 }
 window.openNotificationTarget = openNotificationTarget;
 
@@ -600,7 +1009,10 @@ window.openNotificationTarget = openNotificationTarget;
 // Được gọi từ initDashboardUI() trong dashboard.js
 // Gán lên window để các file khác có thể gọi: window.fetchNotifications()
 // ================================================================
-window.fetchNotifications = async function () {
+// Biến ghi nhớ danh sách ID thông báo đã biết để phát hiện thông báo mới theo thời gian thực
+let __knownNotificationIds = null;
+
+window.fetchNotifications = async function (isBackground = false) {
   // Lấy tham chiếu đến các phần tử UI cần cập nhật
   const notifList = document.querySelector('.notif-list');         // Container danh sách
   const indicator = document.querySelector('#notificationBtn .indicator'); // Badge số ở chuông
@@ -618,8 +1030,37 @@ window.fetchNotifications = async function () {
       throw new Error("API lỗi");
     }
   } catch (error) {
-    console.error("Lỗi lấy thông báo từ Backend:", error);
+    if (!isBackground) console.error("Lỗi lấy thông báo từ Backend:", error);
     notifications = []; // Xóa dữ liệu mẫu, chỉ sử dụng dữ liệu thật
+  }
+
+  // Phát hiện thông báo mới theo thời gian thực để bắn Toast ngay lập tức
+  if (Array.isArray(notifications) && notifications.length > 0) {
+    if (__knownNotificationIds === null) {
+      // Lần đầu tải trang: khởi tạo tập ID đã có
+      __knownNotificationIds = new Set(notifications.map(n => n.id));
+    } else {
+      // Các lần kiểm tra sau: tìm các thông báo mới chưa từng thấy
+      const newUnreads = notifications.filter(n => {
+        const isUnread = !(n.isRead === true || n.read === true);
+        return isUnread && !__knownNotificationIds.has(n.id);
+      });
+
+      newUnreads.forEach(newNotif => {
+        __knownNotificationIds.add(newNotif.id);
+        // Hiệu ứng rung nhẹ chuông thông báo để báo hiệu có thông báo mới
+        const bellBtn = document.getElementById("notificationBtn");
+        if (bellBtn) {
+          bellBtn.classList.add("bell-wiggle");
+          setTimeout(() => { if (bellBtn) bellBtn.classList.remove("bell-wiggle"); }, 1000);
+        }
+      });
+
+      // Cập nhật tất cả ID vào Set
+      notifications.forEach(n => __knownNotificationIds.add(n.id));
+    }
+  } else if (__knownNotificationIds === null) {
+    __knownNotificationIds = new Set();
   }
 
   let unreadCount = 0; // Đếm số thông báo chưa đọc
@@ -691,9 +1132,73 @@ window.fetchNotifications = async function () {
 
     // Điền text
     itemNode.querySelector('.notif-title').textContent = notif.title || 'Thông báo';
-    itemNode.querySelector('.notif-desc').textContent = notif.content || notif.message || '';
+    let descText = notif.content || notif.message || '';
+    descText = descText.replace(/^.*?\(([^)]+@[^)]+)\)/, '$1');
+    const senderMail = notif.senderEmail || (notif.sender && notif.sender.email);
+    if (senderMail) {
+      if (descText.includes("đã chia sẻ")) {
+        descText = descText.replace(/^.*?\s+đã chia sẻ/, `${senderMail} đã chia sẻ`);
+      } else if (descText.includes("yêu cầu quyền")) {
+        descText = descText.replace(/^.*?\s+yêu cầu quyền/, `${senderMail} yêu cầu quyền`);
+      } else if (descText.includes("đã từ chối")) {
+        descText = descText.replace(/^.*?\s+đã từ chối/, `${senderMail} đã từ chối`);
+      }
+    }
+    itemNode.querySelector('.notif-desc').textContent = descText;
     const formatTimeFn = window.formatSmartDate || (typeof formatSmartDate === 'function' ? formatSmartDate : null);
     itemNode.querySelector('.notif-time').textContent = formatTimeFn ? formatTimeFn(notif.createdAt) : (notif.createdAt || 'Vừa xong');
+
+    // 1. Phân loại loại thông báo
+    const notifTitle = (notif.title || '').toLowerCase();
+    const notifContent = (notif.content || notif.message || '').toLowerCase();
+
+    // A. Thông báo từ chối gửi cho người xin quyền ("Yêu cầu quyền truy cập bị từ chối")
+    const isRejectionNotice = notifTitle.includes("từ chối") || notifContent.includes("đã từ chối") || notifContent.includes("bị từ chối");
+
+    // B. Yêu cầu cấp quyền gửi cho CHỦ SỞ HỮU (Chỉ khi là yêu cầu đến chủ sở hữu để duyệt)
+    const isOwnerAccessRequest = !isRejectionNotice &&
+      (notifTitle === "yêu cầu quyền truy cập" || notifTitle.startsWith("yêu cầu quyền truy cập")) &&
+      (notifContent.includes("yêu cầu quyền") || notifContent.includes("xin quyền"));
+
+    // C. Thông báo chấp thuận / chia sẻ gửi cho người nhận
+    const isSharedOrApproved = notifTitle.includes("chia sẻ") || notifTitle.includes("chấp thuận") || notifContent.includes("đã chia sẻ") || notifContent.includes("đã chấp thuận");
+
+    // 2. Hiển thị nhãn trạng thái trực quan trên dropdown
+    const notifContentEl = itemNode.querySelector('.notif-content');
+    if (isRejectionNotice) {
+      itemNode.style.cursor = "default";
+    } else if (notifContentEl && !notifContentEl.querySelector('.notif-status-badge') && isOwnerAccessRequest) {
+      let reqSender = notif.senderEmail;
+        const rawMsg = notif.content || notif.message || '';
+        if (!reqSender) {
+          const m = rawMsg.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+          reqSender = m ? m[1] : '';
+        }
+        const qm = rawMsg.match(/['"‘“]([^'"’“”]+)['"’”]/);
+        const reqTarget = qm ? qm[1].trim() : '';
+
+        let dec = null;
+        if (notif.id) {
+          try { dec = JSON.parse(localStorage.getItem("notif_decision_" + notif.id) || "null"); } catch (_) {}
+        }
+        if (!dec && reqSender && reqTarget) {
+          try { dec = JSON.parse(localStorage.getItem("notif_decision_" + reqSender + "_" + reqTarget) || "null"); } catch (_) {}
+        }
+
+        if (dec && dec.status === "APPROVED") {
+          const badgeSpan = document.createElement("div");
+          badgeSpan.className = "notif-status-badge badge-approved";
+          badgeSpan.innerHTML = '<i class="ph-bold ph-check-circle" style="color:#16a34a; font-size:13px;"></i> <span style="color:#15803d; font-weight:600; font-size:11.5px;">Đã chấp thuận</span>';
+          badgeSpan.style.cssText = "display:inline-flex; align-items:center; gap:4px; margin-top:5px; padding:2px 8px; border-radius:12px; background:#f0fdf4; border:1px solid #bbf7d0; width:fit-content;";
+          notifContentEl.appendChild(badgeSpan);
+        } else if (dec && dec.status === "REJECTED") {
+          const badgeSpan = document.createElement("div");
+          badgeSpan.className = "notif-status-badge badge-rejected";
+          badgeSpan.innerHTML = '<i class="ph-bold ph-x-circle" style="color:#dc2626; font-size:13px;"></i> <span style="color:#b91c1c; font-weight:600; font-size:11.5px;">Đã từ chối</span>';
+          badgeSpan.style.cssText = "display:inline-flex; align-items:center; gap:4px; margin-top:5px; padding:2px 8px; border-radius:12px; background:#fef2f2; border:1px solid #fecaca; width:fit-content;";
+          notifContentEl.appendChild(badgeSpan);
+        }
+      }
 
     // Xử lý sự kiện click từng thông báo để đánh dấu đã đọc và chuyển đến xem tệp
     itemNode.addEventListener('click', async (e) => {
@@ -725,11 +1230,25 @@ window.fetchNotifications = async function () {
         }
       }
 
-      // 2. Tự động đóng dropdown thông báo khi click
+      // 2. Nếu là thông báo bị từ chối gửi cho bên người đi xin quyền:
+      // "kích vô ko có out khỏi màn hình thông báo vậy kiểu kích vô mà ko có động tỉnh gì á cho link bị từ chối"
+      // -> Giữ nguyên dropdown, không out màn hình thông báo, không có động tĩnh gì
+      if (isRejectionNotice) {
+        return;
+      }
+
+      // 3. Tự động đóng dropdown thông báo khi click các thông báo có chuyển hướng / mở xem
       const notifDropdown = document.getElementById('notificationDropdown');
       if (notifDropdown) notifDropdown.classList.remove('show');
 
-      // 3. Chuyển đến xem tệp đó luôn
+      // 4. Nếu là yêu cầu quyền gửi đến CHỦ SỞ HỮU -> mở cửa sổ pop-up Đồng ý / Từ chối
+      if (isOwnerAccessRequest) {
+        openAccessRequestDecisionModal(notif);
+        return;
+      }
+
+      // 5. Nếu là thông báo được chấp thuận hoặc chia sẻ tệp mới -> Mở xem tệp trực tiếp trên Dashboard
+      // "còn bên chủ link chấp nhận thì bên người yêu cầu kích vô xem được link đó mà hiện luôn file đó lên màn hình dashboard á ở mục tệp của tôi á"
       await openNotificationTarget(notif);
     });
 
@@ -843,4 +1362,57 @@ window.fetchSharedCountBadge = async function () {
     console.warn("Không thể lấy số lượng tệp chia sẻ", error);
   }
 };
+
+// ================================================================
+// TỰ ĐỘNG THĂM DÒ THÔNG BÁO THỜI GIAN THỰC (REAL-TIME NOTIFICATION POLLING)
+// ================================================================
+(function initRealtimeNotificationPolling() {
+  if (window.__realtimeNotifPollingStarted) return;
+  window.__realtimeNotifPollingStarted = true;
+
+  // Thêm CSS animation rung chuông vào document
+  if (!document.getElementById("notif-wiggle-keyframes")) {
+    const style = document.createElement("style");
+    style.id = "notif-wiggle-keyframes";
+    style.textContent = `
+      @keyframes notifBellWiggle {
+        0%, 100% { transform: rotate(0deg); }
+        20% { transform: rotate(15deg); }
+        40% { transform: rotate(-15deg); }
+        60% { transform: rotate(10deg); }
+        80% { transform: rotate(-10deg); }
+      }
+      .bell-wiggle {
+        animation: notifBellWiggle 0.6s ease-in-out;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // Chu kỳ thăm dò 3.5 giây / lần
+  setInterval(() => {
+    // Chỉ thăm dò khi người dùng đã đăng nhập và tab không bị ẩn hoàn toàn
+    if (document.visibilityState !== "hidden" && localStorage.getItem("jwt_token")) {
+      if (typeof window.fetchNotifications === "function") {
+        window.fetchNotifications(true);
+      }
+      if (typeof window.fetchSharedCountBadge === "function") {
+        window.fetchSharedCountBadge();
+      }
+    }
+  }, 3500);
+
+  // Khi người dùng chuyển lại tab này, kiểm tra ngay lập tức
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && localStorage.getItem("jwt_token")) {
+      if (typeof window.fetchNotifications === "function") {
+        window.fetchNotifications(true);
+      }
+      if (typeof window.fetchSharedCountBadge === "function") {
+        window.fetchSharedCountBadge();
+      }
+    }
+  });
+})();
+
 

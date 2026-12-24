@@ -55,9 +55,17 @@ public class PublicShareLinkController {
                 .filename(displayName, StandardCharsets.UTF_8)
                 .build();
 
+        long fileSize = Files.size(path);
+        String dateStr = (file.getUpdatedAt() != null ? file.getUpdatedAt() : file.getCreatedAt()).toString();
+        String encodedName = java.net.URLEncoder.encode(displayName, StandardCharsets.UTF_8).replace("+", "%20");
+
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
+                .header("X-File-Name", encodedName)
+                .header("X-File-Size", String.valueOf(file.getSizeBytes() != null ? file.getSizeBytes() : fileSize))
+                .header("X-File-Date", dateStr)
+                .contentLength(fileSize)
                 .body(resource);
     }
 

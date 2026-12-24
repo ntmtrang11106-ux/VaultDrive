@@ -60,4 +60,18 @@ public class ShareController {
         User currentUser = accessControlService.getCurrentUser();
         return ResponseEntity.ok(shareService.getSharedWithMe(currentUser));
     }
+
+    @PostMapping("/request-access")
+    public ResponseEntity<Map<String, String>> requestAccess(@RequestBody Map<String, Object> request) {
+        User currentUser = accessControlService.getCurrentUser();
+        shareService.requestAccess(currentUser, request);
+        return ResponseEntity.ok(Map.of("message", "Đã gửi yêu cầu quyền truy cập thành công đến chủ sở hữu!"));
+    }
+
+    @PostMapping("/reject-access-request")
+    public ResponseEntity<Map<String, String>> rejectAccessRequest(@RequestBody Map<String, Object> request) {
+        User currentUser = accessControlService.getCurrentUser();
+        shareService.rejectAccessRequest(currentUser, request);
+        return ResponseEntity.ok(Map.of("message", "Đã từ chối yêu cầu quyền truy cập!"));
+    }
 }

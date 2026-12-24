@@ -447,6 +447,184 @@ function cloneTemplate(templateId) {
   return tmpl.content.cloneNode(true);
 }
 
+// ─── GIAO DIỆN "BẠN CẦN CÓ QUYỀN TRUY CẬP" (GOOGLE DRIVE STYLE) ───
+function renderRequestAccessScreen(targetId, targetType = "file") {
+  // Cập nhật tiêu đề tab trình duyệt chuẩn Google Drive khi bị từ chối quyền
+  document.title = "Yêu cầu truy cập bị từ chối";
+
+  // Ẩn preview modal nếu đang mở
+  const overlay = document.getElementById("previewModalOverlay");
+  if (overlay) overlay.style.display = "none";
+
+  let screen = document.getElementById("requestAccessScreen");
+  if (!screen) {
+    screen = document.createElement("div");
+    screen.id = "requestAccessScreen";
+    screen.className = "request-access-screen";
+    document.body.appendChild(screen);
+  }
+  screen.style.display = "flex";
+
+  const token = localStorage.getItem("jwt_token") || localStorage.getItem("token");
+  let userEmail = localStorage.getItem("user_email") || "";
+  if (!userEmail) {
+    try {
+      const profile = JSON.parse(localStorage.getItem("mock_user_profile") || "{}");
+      userEmail = profile.email || "";
+    } catch (_) {}
+  }
+
+  const isLoggedIn = !!(token && userEmail);
+
+  // Footer: chỉ hiển thị dòng "Bạn đã đăng nhập bằng" khi ĐÃ ĐĂNG NHẬP
+  const footerHtml = isLoggedIn
+    ? `
+      <div class="request-access-footer">
+        <span class="request-access-footer-label">Bạn đã đăng nhập bằng</span>
+        <div class="request-access-user-chip" id="requestAccessUserChip" title="Bấm vào để đổi tài khoản khác">
+          <i class="ph-fill ph-user-circle user-avatar-icon"></i>
+          <span>${escapeHtml(userEmail)}</span>
+          <i class="ph ph-arrows-clockwise switch-icon" title="Đổi tài khoản"></i>
+        </div>
+      </div>
+    `
+    : "";
+
+  screen.innerHTML = `
+    <div class="request-access-card">
+      <h1 class="request-access-title">Bạn cần có quyền truy cập</h1>
+      <p class="request-access-desc">
+        Hãy yêu cầu quyền truy cập để xem nội dung mục này.
+      </p>
+
+      <div id="requestAccessAlert"></div>
+
+      <div class="request-access-roles">
+        <label class="access-role-item">
+          <input type="radio" name="accessRequestRole" value="VIEWER" checked />
+          <span>Người xem</span>
+        </label>
+        <label class="access-role-item">
+          <input type="radio" name="accessRequestRole" value="EDITOR" />
+          <span>Người chỉnh sửa</span>
+        </label>
+      </div>
+
+      <div class="request-access-textarea-wrap">
+        <textarea
+          id="requestAccessMessage"
+          class="request-access-textarea"
+          rows="3"
+          placeholder="Tin nhắn (không bắt buộc)"
+        ></textarea>
+      </div>
+
+      <div class="request-access-actions">
+        <button type="button" class="btn-request-access-submit" id="btnSubmitAccessRequest">
+          Yêu cầu quyền truy cập
+        </button>
+      </div>
+
+      ${footerHtml}
+    </div>
+  `;
+
+  // Xử lý sự kiện bấm "Chuyển tài khoản" hoặc bấm vào ô Email để đăng nhập tài khoản khác
+  const handleSwitchAccount = (e) => {
+    if (e) e.preventDefault();
+    localStorage.removeItem("jwt_token");
+    localStorage.removeItem("token");
+    localStorage.removeItem("user_email");
+    localStorage.removeItem("user_role");
+    localStorage.removeItem("user_fullname");
+    localStorage.removeItem("mock_user_profile");
+
+    const returnUrl = window.location.pathname + window.location.search;
+    window.location.href = `login.html?redirect=${encodeURIComponent(returnUrl)}`;
+  };
+
+  const switchLink = document.getElementById("linkSwitchAccount");
+  if (switchLink) {
+    switchLink.addEventListener("click", handleSwitchAccount);
+  }
+
+  const userChip = document.getElementById("requestAccessUserChip");
+  if (userChip) {
+    userChip.addEventListener("click", handleSwitchAccount);
+  }
+
+  const submitBtn = document.getElementById("btnSubmitAccessRequest");
+  if (submitBtn) {
+    submitBtn.addEventListener("click", async () => {
+      if (!isLoggedIn) {
+        alert("Bạn cần đăng nhập tài khoản trước để gửi yêu cầu quyền truy cập đến chủ sở hữu!");
+        window.location.href = `login.html?redirect=${encodeURIComponent(window.location.search)}`;
+        return;
+      }
+
+      const roleInput = screen.querySelector('input[name="accessRequestRole"]:checked');
+      const selectedRole = roleInput ? roleInput.value : "VIEWER";
+      const messageInput = document.getElementById("requestAccessMessage");
+      const message = messageInput ? messageInput.value.trim() : "";
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Đang gửi yêu cầu...';
+
+      try {
+        const body = targetType === "folder"
+          ? { folderId: Number(targetId), permission: selectedRole, message }
+          : { fileId: Number(targetId), permission: selectedRole, message };
+
+        const res = await fetchWithAuth("/shares/request-access", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+
+        if (res && res.ok) {
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<i class="ph-bold ph-check"></i> Đã gửi yêu cầu';
+          const alertBox = document.getElementById("requestAccessAlert");
+          if (alertBox) {
+            alertBox.innerHTML = `
+              <div class="request-access-success-box">
+                <i class="ph-bold ph-check-circle" style="font-size: 20px;"></i>
+                <span>Yêu cầu của bạn đã được gửi tới chủ sở hữu. Bạn sẽ nhận được thông báo khi được duyệt!</span>
+              </div>
+            `;
+          }
+        } else {
+          let errText = "Không thể gửi yêu cầu quyền truy cập!";
+          try {
+            const err = await res.json();
+            if (err && err.message) errText = err.message;
+          } catch (_) {}
+          if (res && res.status === 404) {
+            errText = "Máy chủ chưa nạp API mới (Vui lòng khởi động lại / Restart Backend Spring Boot).";
+          }
+          const alertBox = document.getElementById("requestAccessAlert");
+          if (alertBox) {
+            alertBox.innerHTML = `
+              <div style="background:#fee2e2; border:1px solid #f87171; color:#b91c1c; padding:10px 14px; border-radius:8px; font-size:14px; margin-bottom:12px;">
+                ${typeof escapeHtml === "function" ? escapeHtml(errText) : errText}
+              </div>
+            `;
+          } else {
+            alert(errText);
+          }
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Yêu cầu quyền truy cập";
+        }
+      } catch (e) {
+        alert("Lỗi khi kết nối đến máy chủ!");
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Yêu cầu quyền truy cập";
+      }
+    });
+  }
+}
+window.renderRequestAccessScreen = renderRequestAccessScreen;
+
 function renderPreviewError(container, message, fileId, fileName) {
   const fragment = cloneTemplate("tmpl-preview-error");
   if (!fragment) {
@@ -771,10 +949,65 @@ async function openFilePreview(fileId, fileData = null) {
     file = window.mockData.files.find((f) => (f.fileId || f.id) == fileId);
   }
 
+  // Nếu chưa có file data (truy cập direct link ?fileId=...), tải thông tin file từ API
+  if (!file) {
+    try {
+      const baseUrl = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : "/api";
+      const token = localStorage.getItem("jwt_token") || localStorage.getItem("token");
+      const authHeaders = { ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+
+      // 1. Thử lấy trực tiếp từ API /files/{id}
+      let metaRes = await fetch(`${baseUrl}/files/${fileId}`, { headers: authHeaders });
+      if (metaRes && metaRes.ok) {
+        file = await metaRes.json();
+      } else {
+        // 2. Fallback: Lấy danh sách tệp từ /folders/root (luôn có sẵn trên server)
+        const rootRes = await fetch(`${baseUrl}/folders/root`, { headers: authHeaders });
+        if (rootRes && rootRes.ok) {
+          const rootData = await rootRes.json();
+          if (rootData && rootData.files) {
+            file = rootData.files.find((f) => (f.fileId || f.id) == fileId);
+          }
+          // Nếu nằm trong thư mục con của root
+          if (!file && rootData && rootData.subfolders) {
+            for (const sub of rootData.subfolders) {
+              try {
+                const subRes = await fetch(`${baseUrl}/folders/${sub.id || sub.folderId}/contents`, { headers: authHeaders });
+                if (subRes && subRes.ok) {
+                  const subData = await subRes.json();
+                  if (subData && subData.files) {
+                    file = subData.files.find((f) => (f.fileId || f.id) == fileId);
+                    if (file) break;
+                  }
+                }
+              } catch (_) {}
+            }
+          }
+        }
+        // 3. Fallback: Lấy từ mục chia sẻ với tôi /shares/shared-with-me
+        if (!file) {
+          const sharedRes = await fetch(`${baseUrl}/shares/shared-with-me`, { headers: authHeaders });
+          if (sharedRes && sharedRes.ok) {
+            const sharedList = await sharedRes.json();
+            if (Array.isArray(sharedList)) {
+              for (const item of sharedList) {
+                const f = item.file || item;
+                if ((f.fileId || f.id) == fileId) {
+                  file = f;
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   let fileName = file
     ? file.fileName || file.name || file.originalName || `file_${fileId}`
     : `file_${fileId}`;
-  const fileSizeVal = file
+  let fileSizeVal = file
     ? file.sizeBytes !== undefined
       ? file.sizeBytes
       : file.size
@@ -806,7 +1039,7 @@ async function openFilePreview(fileId, fileData = null) {
 
   const displaySize = fileSizeVal ? formatSize(fileSizeVal) : "";
   const dateText = file
-    ? formatShortDate(file.updatedAt || file.createdAt)
+    ? formatShortDate(file.updatedAt || file.createdAt || file.date || file.modifiedDate)
     : "";
   let { ext, iconClass, colorClass } = getFileCategoryAndIcon(fileName);
 
@@ -927,22 +1160,7 @@ async function openFilePreview(fileId, fileData = null) {
   overlay.style.display = "flex";
   document.body.classList.add("modal-open");
 
-  // 1. Nếu là định dạng KHÔNG THỂ XEM TRỰC TIẾP (Office: doc, docx, xls, xlsx, ppt, pptx; Nén: zip, rar...)
-  // Hoặc định dạng lạ không hỗ trợ: hiển thị NGAY giao diện Chuẩn Hình 1 (không cần gọi fetch tốn băng thông)
-  if (isKnownUnsupported || (!isKnownSupported && ext)) {
-    renderUnsupportedPreview(
-      bodyEl,
-      fileName,
-      ext,
-      displaySize,
-      iconClass,
-      colorClass,
-      fileId,
-    );
-    return;
-  }
-
-  // 2. Với các tệp XEM ĐƯỢC: Hiển thị trạng thái đang tải từ template trong khi fetch
+  // Hiển thị trạng thái đang tải từ template trong khi fetch
   const loadingFrag = cloneTemplate("tmpl-preview-loading");
   bodyEl.innerHTML = "";
   if (loadingFrag) {
@@ -972,34 +1190,67 @@ async function openFilePreview(fileId, fileData = null) {
       });
 
       if (!response.ok) {
+        if (response.status === 403 || response.status === 401) {
+          renderRequestAccessScreen(fileId, "file");
+          return;
+        }
+        let errJson = null;
+        try { errJson = await response.json(); } catch (_) {}
+        if (errJson && errJson.message && (errJson.message.toLowerCase().includes("quyền") || errJson.message.toLowerCase().includes("permission") || errJson.message.toLowerCase().includes("access"))) {
+          renderRequestAccessScreen(fileId, "file");
+          return;
+        }
         throw new Error(
           `HTTP ${response.status}: Máy chủ không thể cung cấp bản xem trước`,
         );
       }
 
-      // Trích xuất tên tệp từ header Content-Disposition nếu chưa có tên thật
+      // Trích xuất tên tệp và metadata từ headers hoặc Content-Disposition
+      const rawHeaderName = response.headers.get("x-file-name");
+      const rawHeaderDate = response.headers.get("x-file-date");
+      const rawHeaderSize = response.headers.get("x-file-size");
       const disposition = response.headers.get("content-disposition") || "";
       const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
       const asciiMatch = disposition.match(/filename="?([^";]+)"?/i);
-      const serverFileName =
-        utf8Match && utf8Match[1]
-          ? decodeURIComponent(utf8Match[1])
-          : asciiMatch
-            ? asciiMatch[1]
-            : null;
+      let serverFileName = null;
+      if (rawHeaderName) {
+        try { serverFileName = decodeURIComponent(rawHeaderName); } catch (_) { serverFileName = rawHeaderName; }
+      } else if (utf8Match && utf8Match[1]) {
+        serverFileName = decodeURIComponent(utf8Match[1]);
+      } else if (asciiMatch && asciiMatch[1]) {
+        serverFileName = asciiMatch[1];
+      }
+
       if (serverFileName && (!file || fileName.startsWith("file_"))) {
         fileName = serverFileName;
-        const iconInfo = getFileCategoryAndIcon(serverFileName);
-        ext = iconInfo.ext;
-        if (fileNameEl) {
-          fileNameEl.textContent = fileName;
-          fileNameEl.title = fileName;
-        }
-        if (fileIconEl)
-          fileIconEl.className = `preview-file-icon ${iconInfo.colorClass}`;
-        if (fileIconInner)
-          fileIconInner.className = `ph-fill ${iconInfo.iconClass}`;
-        document.title = `${fileName} - VaultDrive`;
+      }
+
+      if (rawHeaderSize && (fileSizeVal === null || fileSizeVal === undefined)) {
+        fileSizeVal = parseInt(rawHeaderSize, 10);
+      }
+
+      const iconInfo = getFileCategoryAndIcon(fileName);
+      ext = iconInfo.ext;
+      iconClass = iconInfo.iconClass;
+      colorClass = iconInfo.colorClass;
+
+      if (fileNameEl) {
+        fileNameEl.textContent = fileName;
+        fileNameEl.title = fileName;
+      }
+      if (fileIconEl)
+        fileIconEl.className = `preview-file-icon ${iconInfo.colorClass}`;
+      if (fileIconInner)
+        fileIconInner.className = `ph-fill ${iconInfo.iconClass}`;
+      document.title = `${fileName} - VaultDrive`;
+
+      const activeDate = dateText || (rawHeaderDate ? formatShortDate(rawHeaderDate) : "");
+      if (fileMetaEl) {
+        fileMetaEl.textContent = buildMetaString(
+          fileSizeVal ? formatSize(fileSizeVal) : "",
+          activeDate,
+          ext,
+        );
       }
 
       blob = await response.blob();
@@ -1007,10 +1258,12 @@ async function openFilePreview(fileId, fileData = null) {
       currentPreviewBlobUrl = objectUrl;
     }
 
-    if (fileMetaEl && blob && blob.size) {
+    const effectiveDate = dateText || (file && (file.updatedAt || file.createdAt) ? formatShortDate(file.updatedAt || file.createdAt) : "");
+    if (fileMetaEl) {
+      const activeSize = fileSizeVal !== null && fileSizeVal !== undefined ? fileSizeVal : (blob ? blob.size : null);
       fileMetaEl.textContent = buildMetaString(
-        formatSize(blob.size),
-        dateText,
+        activeSize ? formatSize(activeSize) : "",
+        effectiveDate,
         ext,
       );
     }
@@ -1058,6 +1311,10 @@ async function openFilePreview(fileId, fileData = null) {
     }
   } catch (err) {
     console.error("Lỗi khi mở bản xem trước:", err);
+    if (err && err.message && (err.message.includes("403") || err.message.includes("401") || err.message.toLowerCase().includes("quyền"))) {
+      renderRequestAccessScreen(fileId, "file");
+      return;
+    }
     // Nếu tệp thuộc nhóm xem được (như JPG/PNG) nhưng tải bị lỗi (lỗi mạng hoặc file không tồn tại trên ổ đĩa),
     // hiển thị giao diện báo lỗi kèm nút Thử lại / Tải về máy
     renderPreviewError(
@@ -5633,12 +5890,16 @@ async function loadDashboardData(viewType = "home") {
     window.folderPathTrail = [{ id: null, name: rootName }];
   }
 
-  // Cập nhật document.title nếu không ở chế độ xem trước file
+  // Cập nhật document.title nếu không ở chế độ xem trước file hoặc màn hình yêu cầu quyền
   const previewOverlay = document.getElementById("previewModalOverlay");
+  const requestScreen = document.getElementById("requestAccessScreen");
   const isPreviewOpen =
     previewOverlay && previewOverlay.style.display === "flex";
+  const isRequestAccessOpen =
+    requestScreen && requestScreen.style.display === "flex";
   if (
     !isPreviewOpen &&
+    !isRequestAccessOpen &&
     !document.documentElement.classList.contains("preview-only-mode")
   ) {
     const rootName =
@@ -5814,7 +6075,15 @@ async function loadDashboardData(viewType = "home") {
       }
       return;
     } else if (response && !response.ok) {
+      if (window.currentFolderId && (response.status === 403 || response.status === 401)) {
+        renderRequestAccessScreen(window.currentFolderId, "folder");
+        return;
+      }
       const errData = await response.json().catch(() => ({}));
+      if (window.currentFolderId && errData && errData.message && errData.message.toLowerCase().includes("quyền")) {
+        renderRequestAccessScreen(window.currentFolderId, "folder");
+        return;
+      }
       if (typeof showToast === "function") {
         showToast(
           errData.message || "Không thể tải nội dung thư mục!",

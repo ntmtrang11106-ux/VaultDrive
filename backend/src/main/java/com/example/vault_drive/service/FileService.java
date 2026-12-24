@@ -94,6 +94,14 @@ public class FileService {
     }
 
     @Transactional(readOnly = true)
+    public FileItemResponse getFileDetails(User user, Long fileId) {
+        FileItem fileItem = getFileForPreview(user, fileId);
+        String perm = accessControlService.getEffectiveFilePermission(user, fileItem);
+        boolean isShared = !accessControlService.isOwner(user, fileItem);
+        return new FileItemResponse(fileItem, isShared, perm);
+    }
+
+    @Transactional(readOnly = true)
     public FileItem getFileForDownload(User user, Long fileId) {
         FileItem fileItem = fileItemRepository.findByIdAndIsDeletedFalse(fileId)
                 .orElseThrow(() -> new RuntimeException("File không tồn tại!"));

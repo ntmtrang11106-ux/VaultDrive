@@ -22,6 +22,7 @@ public class WebCorsConfig {
                 "http://127.0.0.1:*"
         ));
         config.setAllowedHeaders(List.of("*"));
+        config.setExposedHeaders(List.of("Content-Disposition", "X-File-Name", "X-File-Size", "X-File-Date"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

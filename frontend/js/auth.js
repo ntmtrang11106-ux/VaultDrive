@@ -43,6 +43,12 @@ document.addEventListener("DOMContentLoaded", () => {
     window.location.pathname.endsWith("login.html") ||
     window.location.pathname.endsWith("register.html");
   if (currentToken && isAuthPage) {
+    const loginParams = new URLSearchParams(window.location.search);
+    const redirectUrl = loginParams.get("redirect");
+    if (redirectUrl) {
+      window.location.replace(redirectUrl);
+      return;
+    }
     const role = localStorage.getItem("user_role");
     window.location.replace(
       role === "ROLE_ADMIN" ? "dashboard.html?tab=soc" : "dashboard.html",
@@ -150,10 +156,14 @@ document.addEventListener("DOMContentLoaded", () => {
           );
         }
 
-        // Kiểm tra quyền (role) để chuyển hướng
-        if (data.role === "ROLE_ADMIN") {
+        // Kiểm tra quyền (role) hoặc redirect link hạn chế để chuyển hướng
+        const loginParams = new URLSearchParams(window.location.search);
+        const redirectUrl = loginParams.get("redirect");
+
+        if (redirectUrl) {
+          window.location.href = redirectUrl;
+        } else if (data.role === "ROLE_ADMIN") {
           // Chuyển vào khung dashboard.html và mở thẳng tab SOC
-          // window.location.href = "dashboard.html";
           window.location.href = "dashboard.html?tab=soc";
         } else {
           // Trang dành cho user
@@ -580,7 +590,9 @@ document.addEventListener("DOMContentLoaded", () => {
         successEl.style.display = "block";
 
         setTimeout(() => {
-          window.location.href = "dashboard.html";
+          const regParams = new URLSearchParams(window.location.search);
+          const redirectUrl = regParams.get("redirect");
+          window.location.href = redirectUrl || "dashboard.html";
         }, 100);
       } catch (err) {
         let msg = err.message || "Có lỗi xảy ra, vui lòng thử lại.";

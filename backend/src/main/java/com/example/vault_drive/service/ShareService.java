@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -124,10 +125,8 @@ public class ShareService {
 
         FileShare savedShare = fileShareRepository.save(share);
 
-        // Requirement 6: Create notification for recipient
-        String senderDisplayName = currentUser.getFullName() != null && !currentUser.getFullName().isBlank()
-                ? currentUser.getFullName()
-                : currentUser.getEmail();
+        // Luôn sử dụng email người gửi để hiển thị đồng bộ và chính xác
+        String senderDisplayName = currentUser.getEmail();
         String title = hasFolder ? "Thư mục chia sẻ mới" : "Tệp chia sẻ mới";
         String content = senderDisplayName + " đã chia sẻ " + itemName + " với bạn";
         Notification notification = new Notification(
@@ -224,5 +223,88 @@ public class ShareService {
                 })
                 .map(ShareResponse::new)
                 .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void requestAccess(User currentUser, Map<String, Object> request) {
+        Long fileId = null;
+        if (request.get("fileId") != null && !request.get("fileId").toString().isBlank()) {
+            fileId = Long.valueOf(request.get("fileId").toString());
+        }
+        Long folderId = null;
+        if (request.get("folderId") != null && !request.get("folderId").toString().isBlank()) {
+            folderId = Long.valueOf(request.get("folderId").toString());
+        }
+        String permission = request.get("permission") != null ? request.get("permission").toString() : "VIEW";
+        String message = request.get("message") != null ? request.get("message").toString() : null;
+
+        boolean hasFile = (fileId != null);
+        boolean hasFolder = (folderId != null);
+
+        if (!hasFile && !hasFolder) {
+            throw new RuntimeException("Phải chỉ định fileId hoặc folderId cần xin quyền!");
+        }
+
+        User owner;
+        String itemName;
+
+        if (hasFile) {
+            FileItem fileItem = fileItemRepository.findByIdAndIsDeletedFalse(fileId)
+                    .orElseThrow(() -> new RuntimeException("Tệp tin không tồn tại!"));
+            owner = fileItem.getUser();
+            itemName = "tệp \"" + fileItem.getFileName() + "\"";
+        } else {
+            Folder folderItem = folderRepository.findByIdAndIsDeletedFalse(folderId)
+                    .orElseThrow(() -> new RuntimeException("Thư mục không tồn tại!"));
+            owner = folderItem.getUser();
+            itemName = "thư mục \"" + folderItem.getName() + "\"";
+        }
+
+        if (owner.getId().equals(currentUser.getId())) {
+            throw new RuntimeException("Bạn chính là chủ sở hữu của mục này!");
+        }
+
+        String roleName = "EDITOR".equalsIgnoreCase(permission) ? "Người chỉnh sửa" : "Người xem";
+
+        String title = "Yêu cầu quyền truy cập";
+        StringBuilder content = new StringBuilder();
+        content.append(currentUser.getEmail())
+                .append(" yêu cầu quyền ").append(roleName)
+                .append(" cho ").append(itemName);
+
+        if (message != null && !message.trim().isBlank()) {
+            content.append(". Lời nhắn: \"").append(message.trim()).append("\"");
+        }
+
+        Notification notification = new Notification(
+                owner,
+                currentUser,
+                title,
+                content.toString(),
+                Notification.Type.SHARE_FILE
+        );
+        notificationRepository.save(notification);
+    }
+
+    @Transactional
+    public void rejectAccessRequest(User currentUser, Map<String, Object> request) {
+        String recipientEmail = request.get("recipientEmail") != null ? request.get("recipientEmail").toString() : null;
+        String itemName = request.get("itemName") != null ? request.get("itemName").toString() : "mục này";
+        if (recipientEmail == null || recipientEmail.isBlank()) return;
+
+        User recipient = userRepository.findByEmail(recipientEmail).orElse(null);
+        if (recipient == null) return;
+
+        String title = "Yêu cầu quyền truy cập bị từ chối";
+        String content = currentUser.getEmail() + " đã từ chối yêu cầu quyền truy cập cho " + itemName;
+
+        Notification notification = new Notification(
+                recipient,
+                currentUser,
+                title,
+                content,
+                Notification.Type.SHARE_FILE
+        );
+        notificationRepository.save(notification);
     }
 }
