@@ -10,6 +10,10 @@ mssql_data/
 *.mdf
 *.ldf
 
+# Uploaded files & storage
+uploads/
+**/uploads/
+
 # Environment / Secrets
 .env
 *.env
@@ -31,3 +35,5 @@ dist/
 .settings
 .DS_Store
 Thumbs.db
+nginx_logs/
+nginx_logs/

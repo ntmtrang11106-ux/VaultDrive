@@ -1,31 +1,60 @@
+/* Định nghĩa các biến CSS toàn cục (màu sắc, bóng râm, bo góc, font) */
 :root {
+  /* === Màu sắc chính === */
   --primary-color: #1a66ff;
   --primary-hover: #0052cc;
+
+  /* === Màu nền === */
   --bg-color: #f8f9fa;
   --sidebar-bg: #ffffff;
+  --card-bg: #ffffff;
+
+  /* === Màu chữ === */
   --text-main: #333333;
   --text-muted: #888888;
+
+  /* === Viền === */
   --border-color: #e5e5e5;
-  --card-bg: #ffffff;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+
+  /* === Đổ bóng (Box Shadow) - 3 mức độ === */
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.06);
+  /* Bóng nhẹ (card mặc định) */
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.12);
+  /* Bóng vừa (hover, dropdown) */
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.15);
+  /* Bóng lớn (modal, upload pill) */
+
+  /* === Bo tròn góc (Border Radius) - 3 kích cỡ === */
   --radius-md: 8px;
-  --radius-lg: 12px;
+  /* Bo vừa (buttons, inputs) */
+  --radius-lg: 14px;
+  /* Bo lớn (cards, dropdowns) */
   --radius-xl: 16px;
+  /* Bo rất lớn (modals, upload status pill) */
+
+  /* === Font chữ === */
   --font-family:
     "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif;
 }
 
+
+/* ================================================================
+  (2. Chuẩn hóa style mặc định của trình duyệt)
+================================================================ */
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
+/* =========================================
+   3. BODY 
+============================================ */
 body {
   font-family: var(--font-family);
+  font-size: 14px;
+  line-height: 1.5;
   background-color: var(--bg-color);
   color: var(--text-main);
   display: flex;
@@ -33,664 +62,511 @@ body {
   overflow: hidden;
 }
 
-/* Sidebar */
-.sidebar {
-  width: 260px;
-  background-color: var(--sidebar-bg);
-  border-right: 1px solid var(--border-color);
+
+/* ================================================================
+   4. CONTENT AREA - Khu vực nội dung bên phải Sidebar
+=============================================================== */
+
+/* Wrapper bao ngoài .content-scroll, flex:1 → chiếm hết khoảng còn lại */
+#content-area {
+  /* Co giãn để chiếm toàn bộ chiều rộng còn lại (sau Sidebar) */
+  flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 24px 20px;
-  flex-shrink: 0;
-  z-index: 10;
+  overflow: hidden;
 }
 
-.logo-area {
+/* Vùng cho phép cuộn nội dung dọc bên trong content-area (Padding chuẩn 24px – 32px) */
+.content-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 32px;
+}
+
+
+/* ================================================================
+   5. SHARED HERO BANNER - Banner "Được chia sẻ với tôi"
+   Hiển thị ở đầu trang khi người dùng click tab "Được chia sẻ"
+================================================================ */
+.shared-hero-banner {
+  /* Gradient 3 màu từ tím-indigo → xanh → xanh nhạt, góc 135 độ */
+  background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 60%, #60a5fa 100%);
+  border-radius: 16px;
+  padding: 24px 28px;
+  color: #ffffff;
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-weight: 700;
-  font-size: 1.1rem;
-  margin-bottom: 30px;
-  color: #111;
+  justify-content: space-between;
+  /* Thông tin bên trái, avatar stack bên phải */
+  margin-bottom: 28px;
+  box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.3);
 }
 
-.logo-icon {
-  width: 40px;
-  height: 40px;
-  background-color: var(--primary-color);
-  color: white;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-}
-
-.logo-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.logo-text span.brand {
-  font-size: 18px;
-}
-.logo-text span.sub {
-  font-size: 11px;
-  color: var(--primary-color);
-  font-weight: 600;
-  letter-spacing: 0.5px;
-}
-
-.btn-upload-main {
-  background-color: var(--primary-color);
-  color: white;
-  border: none;
-  border-radius: var(--radius-lg);
-  padding: 12px 16px;
-  font-size: 14px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  margin-bottom: 24px;
-  transition: background-color 0.2s;
-  width: 100%;
-}
-
-.btn-upload-main:hover {
-  background-color: var(--primary-hover);
-}
-
-.nav-menu {
-  list-style: none;
+/* Vùng thông tin text bên trái banner */
+.shared-hero-info {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.nav-item {
-  display: flex;
-  align-items: center;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  color: var(--text-main);
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 500;
-  gap: 12px;
-  transition: all 0.2s;
-}
-
-.nav-item i {
+/* Tiêu đề lớn: "Được chia sẻ với bạn" */
+.shared-hero-title {
   font-size: 20px;
-  color: var(--text-muted);
+  font-weight: 700;
+  color: #ffffff;
 }
 
-.nav-item:hover {
-  background-color: rgba(0, 0, 0, 0.04);
+/* Phụ đề nhỏ: "X tệp & thư mục từ Y người" */
+.shared-hero-subtitle {
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.88);
+  font-weight: 400;
 }
 
-.nav-item.active {
-  background-color: #f0f5ff;
-  color: var(--primary-color);
-}
 
-.nav-item.active i {
-  color: var(--primary-color);
-}
-
-.badge {
-  background-color: #e0e7ff;
-  color: var(--primary-color);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 12px;
-  margin-left: auto;
-}
-
-.nav-section-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  margin-top: 24px;
-  margin-bottom: 8px;
-  padding-left: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.sidebar-bottom {
-  margin-top: auto;
-  border-top: 1px solid var(--border-color);
-  padding-top: 20px;
-}
-
-.storage-info {
-  margin-bottom: 20px;
-}
-
-.storage-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-  margin-bottom: 8px;
-}
-
-.storage-label {
-  font-weight: 500;
-}
-
-.storage-value {
-  color: var(--text-muted);
-}
-
-.progress-bar {
-  height: 6px;
-  background-color: #e5e7eb;
-  border-radius: 3px;
-  overflow: hidden;
-  margin-bottom: 8px;
-}
-
-.progress-fill {
-  height: 100%;
-  background-color: var(--primary-color);
-  width: 38%; /* Example value */
-  border-radius: 3px;
-}
-
-.storage-remaining {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.user-profile {
+/* ================================================================
+   AVATAR STACK - Nhóm avatar xếp chồng bên phải banner
+================================================================ */
+.shared-avatar-stack {
   display: flex;
   align-items: center;
-  gap: 12px;
-  cursor: pointer;
 }
 
-.avatar {
+/* Từng avatar nhỏ xếp chồng (nhờ margin-left âm) */
+.shared-avatar-stack .stack-avatar {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background-color: var(--primary-color);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.user-details {
-  display: flex;
-  flex-direction: column;
-}
-
-.user-name {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.user-email {
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-weight: 700;
   font-size: 12px;
-  color: var(--text-muted);
-}
-
-/* Main Content */
-.main-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.top-header {
-  height: 72px;
-  background-color: var(--sidebar-bg);
-  border-bottom: 1px solid var(--border-color);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 32px;
-}
-
-.breadcrumbs {
-  font-size: 15px;
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
-.breadcrumbs span.current {
-  color: var(--text-main);
-  font-weight: 600;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.search-bar {
-  display: flex;
-  align-items: center;
-  background-color: var(--bg-color);
-  border-radius: 20px;
-  padding: 8px 16px;
-  width: 250px;
-}
-
-.search-bar i {
-  color: var(--text-muted);
-  font-size: 18px;
-  margin-right: 8px;
-}
-
-.search-bar input {
-  border: none;
-  background: transparent;
-  outline: none;
-  width: 100%;
-  font-size: 14px;
-  font-family: var(--font-family);
-}
-
-.sort-dropdown {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background-color: var(--bg-color);
-  border-radius: 20px;
-  font-size: 14px;
-  color: var(--text-main);
-  cursor: pointer;
-}
-
-.view-toggle {
-  display: flex;
-  background-color: var(--bg-color);
-  border-radius: 20px;
-  padding: 4px;
-}
-
-.view-btn {
-  border: none;
-  background: transparent;
-  width: 32px;
-  height: 32px;
-  border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  color: var(--text-muted);
-  font-size: 18px;
+  margin-left: -10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 
-.view-btn.active {
-  background-color: white;
-  color: var(--primary-color);
-  box-shadow: var(--shadow-sm);
+/* Avatar đầu tiên không cần margin-left âm (không có gì để chồng lên) */
+.shared-avatar-stack .stack-avatar:first-child {
+  margin-left: 0;
 }
 
-.btn-upload-outline {
-  border: 1px solid var(--border-color);
-  background-color: white;
-  color: var(--primary-color);
-  border-radius: 20px;
-  padding: 8px 16px;
-  font-size: 14px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
+/* Các màu nền ngẫu nhiên dành cho avatar */
+.avatar-bg-blue {
+  background-color: #3b82f6;
 }
 
-.btn-upload-outline:hover {
-  background-color: #f0f5ff;
+.avatar-bg-indigo {
+  background-color: #6366f1;
 }
 
-.notifications {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  background-color: var(--bg-color);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 20px;
-  color: var(--text-muted);
+.avatar-bg-purple {
+  background-color: #a855f7;
 }
 
-.notifications .indicator {
-  position: absolute;
-  top: 0px;
-  right: 0px;
-  width: 16px;
-  height: 16px;
-  background-color: var(--primary-color);
-  color: white;
-  font-size: 10px;
-  font-weight: bold;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid white;
+.avatar-bg-pink {
+  background-color: #ec4899;
 }
 
-.content-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: 32px;
+.avatar-bg-orange {
+  background-color: #f97316;
 }
 
+.avatar-bg-emerald {
+  background-color: #10b981;
+}
+
+.avatar-bg-cyan {
+  background-color: #06b6d4;
+}
+
+.avatar-bg-red {
+  background-color: #ef4444;
+}
+
+/* ================================================================
+   SECTION TITLE - Tiêu đề các phần (THƯ MỤC, TỆP TIN)
+================================================================ */
 .section-title {
   font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
+  font-weight: 700;
+  line-height: 1.4;
+  color: #475569;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
+/* ================================================================
+   FILE & FOLDER CARDS (GRID & LIST VIEW)
+================================================================ */
+/* ── 1. Grid Folder Cards ──
+   Lưới tự động điều chỉnh số cột theo chuẩn 8pt Grid: minmax 220px, gap 20px, khoảng cách tới tệp 36px */
 .grid-folders {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 20px;
-  margin-bottom: 40px;
+  margin-bottom: 36px;
 }
 
+/* Thẻ thư mục dạng khối chữ nhật, bo góc 12px-16px, padding 12px */
 .folder-card {
+  position: relative;
   background-color: var(--card-bg);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 12px 12px 14px 12px;
   display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow-sm);
-  border: 1px solid transparent;
-  transition: all 0.2s;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--border-color);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
+  justify-content: flex-start;
 }
 
 .folder-card:hover {
   box-shadow: var(--shadow-md);
-  border-color: var(--primary-color);
+  border-color: #cbd5e1;
+  transform: translateY(-3px);
 }
 
-.folder-icon {
-  font-size: 32px;
+.folder-card:active {
+  transform: translateY(1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+
+/* Khung vuông bo góc 8px-10px bao quanh icon của thư mục, margin-bottom 12px */
+.folder-icon-box {
+  width: 100%;
+  height: 85px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin-bottom: 12px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
 }
 
+/* Màu sắc khung icon thư mục theo Hình 1 */
+.folder-icon-box.blue {
+  background-color: #eff6ff;
+  color: #3b82f6;
+}
+
+.folder-icon-box.purple {
+  background-color: #f5f3ff;
+  color: #8b5cf6;
+}
+
+.folder-icon-box.cyan {
+  background-color: #ecfeff;
+  color: #06b6d4;
+}
+
+.folder-icon-box.green {
+  background-color: #ecfdf5;
+  color: #10b981;
+}
+
+.folder-icon-box.orange {
+  background-color: #fff7ed;
+  color: #ea580c;
+}
+
+.folder-icon-box.amber,
+.folder-icon-box.yellow {
+  background-color: #fffbeb;
+  color: #f59e0b;
+}
+
+.folder-icon-box.red {
+  background-color: #fef2f2;
+  color: #ef4444;
+}
+
+.folder-icon-box.default,
+.folder-icon-box.gray {
+  background-color: #f1f5f9;
+  color: #64748b;
+}
+
+/* Icon thư mục bên trong khung */
+.folder-icon {
+  font-size: 38px;
+  margin-bottom: 0;
+  transition: transform 0.2s ease;
+}
+
+.folder-card:hover .folder-icon {
+  transform: scale(1.08);
+}
+
+/* Màu sắc từng loại icon thư mục (tương thích ngược) */
 .folder-icon.blue {
   color: #3b82f6;
 }
+
 .folder-icon.purple {
   color: #8b5cf6;
 }
+
 .folder-icon.cyan {
   color: #06b6d4;
 }
+
 .folder-icon.green {
   color: #10b981;
 }
 
+/* Tiêu đề thư mục: Tự động xuống dòng khi dài hơn chiều ngang card (tối đa 2 dòng), ngắt từ thông minh */
 .folder-name {
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
+  line-height: 1.4;
   margin-bottom: 4px;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
+/* Thông tin phụ của tệp (ngày/size): 12px – 13px, Regular (400), Line-height 1.4, màu #64748b */
+.file-meta-mobile {
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #64748b;
+  margin-top: 0;
+}
+
+/* Thông tin phụ của thư mục (số lượng tệp, ngày cập nhật): 12px – 13px */
 .folder-meta {
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #64748b;
 }
 
+/* ── 2. Grid File Cards ──
+   Chuẩn 8pt Grid: minmax 220px, gap 20px */
 .grid-files {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 20px;
 }
 
+/* Thẻ tệp tin: bo góc 12px-16px, padding tổng 12px */
 .file-card {
+  position: relative;
   background-color: var(--card-bg);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 12px 12px 14px 12px;
   display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow-sm);
-  border: 1px solid transparent;
-  transition: all 0.2s;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--border-color);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
+  justify-content: flex-start;
 }
 
 .file-card:hover {
   box-shadow: var(--shadow-md);
-  border-color: var(--border-color);
+  border-color: #cbd5e1;
+  transform: translateY(-3px);
 }
 
+.file-card:active {
+  transform: translateY(1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+
+/* Khung bo góc chứa icon tệp tin ở giữa khung: bo góc 8px-10px, khoảng cách xuống tên tệp 12px */
 .file-icon-box {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md);
+  width: 100%;
+  height: 140px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
-  margin-bottom: 16px;
+  font-size: 42px;
+  margin-bottom: 12px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
 }
 
-/* File Icon Colors */
+.file-icon-box i {
+  transition: transform 0.2s ease;
+}
+
+.file-card:hover .file-icon-box i {
+  transform: scale(1.08);
+}
+
+/* Màu sắc từng loại khung icon tệp tin theo Hình 2 và Hình 3 */
 .file-pdf {
-  background-color: #fee2e2;
+  background-color: #fef2f2;
   color: #ef4444;
 }
+
 .file-img {
-  background-color: #f3e8ff;
-  color: #a855f7;
-}
-.file-doc {
-  background-color: #e0f2fe;
-  color: #3b82f6;
-}
-.file-xls {
-  background-color: #dcfce7;
-  color: #22c55e;
-}
-.file-vid {
-  background-color: #ffedd5;
-  color: #f97316;
-}
-.file-zip {
-  background-color: #f3f4f6;
-  color: #6b7280;
+  background-color: #faf5ff;
+  color: #9333ea;
 }
 
+.file-doc {
+  background-color: #eff6ff;
+  color: #2563eb;
+}
+
+.file-txt {
+  background-color: #f8fafc;
+  color: #475569;
+}
+
+.file-xls {
+  background-color: #f0fdf4;
+  color: #16a34a;
+}
+
+.file-ppt {
+  background-color: #fff7ed;
+  color: #ea580c;
+}
+
+.file-vid {
+  background-color: #fffbeb;
+  color: #f59e0b;
+}
+
+.file-audio {
+  background-color: #fdf2f8;
+  color: #db2777;
+}
+
+.file-zip {
+  background-color: #fef3c7;
+  color: #d97706;
+}
+
+.file-code {
+  background-color: #eef2ff;
+  color: #4f46e5;
+}
+
+.file-md {
+  background-color: #f0fdfa;
+  color: #0d9488;
+}
+
+.file-default {
+  background-color: #f8fafc;
+  color: #64748b;
+}
+
+/* Tên file: Tự động xuống dòng khi dài hơn chiều ngang card (tối đa 2 dòng), ngắt từ thông minh */
 .file-name {
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
+/* Dòng mô tả ngày tháng, kích thước nằm ở dưới cùng thẻ: 12px – 13px, Regular (400), Line-height 1.4 */
 .file-meta {
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #64748b;
   margin-top: auto;
 }
 
-/* Floating Upload Status */
-.upload-status {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  background-color: white;
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
-  display: flex;
-  align-items: center;
-  padding: 16px 20px;
-  gap: 16px;
-  z-index: 100;
-  width: 320px;
-}
+/* ================= LIST VIEW STYLES =================
+   Khi người dùng bật List View (.list-view được add vào .content-scroll),
+   CSS này ghi đè layout Grid → thành bảng nằm ngang.
+  =====================================================*/
 
-.upload-progress-circle {
-  position: relative;
-  width: 40px;
-  height: 40px;
-}
-
-.upload-progress-circle svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-
-.upload-progress-circle circle.bg {
-  fill: none;
-  stroke: #e5e7eb;
-  stroke-width: 4;
-}
-
-.upload-progress-circle circle.progress {
-  fill: none;
-  stroke: var(--primary-color);
-  stroke-width: 4;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 35; /* 65% progress */
-  stroke-linecap: round;
-}
-
-.upload-progress-circle .percent {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--primary-color);
-}
-
-.upload-info {
-  flex: 1;
-}
-
-.upload-title {
-  font-size: 14px;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-
-.upload-subtitle {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.upload-action {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background-color: #f3f4f6;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.help-btn {
-  position: fixed;
-  bottom: 24px;
-  right: 360px; /* Adjust based on upload status width */
-  width: 40px;
-  height: 40px;
-  background-color: white;
-  border-radius: 50%;
-  box-shadow: var(--shadow-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  color: var(--text-main);
-  cursor: pointer;
-  z-index: 99;
-}
-
-/* ================= LIST VIEW STYLES ================= */
-.list-view .grid-files,
-.list-view .grid-folders {
+/* Container chính: chuyển từ grid → flex dọc */
+/* Vùng bọc danh sách tệp: Chuyển từ dạng lưới (grid) sang dạng cột dọc (column) để các thẻ xếp chồng lên nhau */
+.list-view .grid-files {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.list-view .folder-card,
+/* Chuyển thẻ tệp tin từ hộp hình vuông đứng thành một dòng ngang (như dòng excel) */
 .list-view .file-card {
   flex-direction: row;
   align-items: center;
   padding: 12px 20px;
-  gap: 16px;
+  gap: 12px;
   height: 60px;
+  min-height: 60px;
+  justify-content: flex-start;
+  transform: none !important;
 }
 
+.list-view .file-card:hover {
+  transform: none !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+/* Thu nhỏ icon lại để vừa vặn với dòng ngang trong List View (chỉ áp dụng cho tệp tin, giữ nguyên kích thước thư mục như chế độ 4 ô vuông) */
 .list-view .file-icon-box {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
   font-size: 18px;
   margin-bottom: 0;
   flex-shrink: 0;
 }
 
-.list-view .folder-icon {
-  font-size: 24px;
-  margin-bottom: 0;
+/* Nhóm phần tên file và thông tin cơ bản chung một khối */
+.list-view .file-card .file-info-main {
+  flex: 2;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.list-view .shared-user-meta {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
   flex-shrink: 0;
 }
 
-.list-view .file-info-main {
-  flex: 2;
-  min-width: 0;
-}
-
-.list-view .file-name,
-.list-view .folder-name {
+/* Bỏ giới hạn hiển thị 2 dòng của tên file, cho hiển thị 1 dòng ngang */
+.list-view .file-name {
   margin-bottom: 0;
   white-space: nowrap;
   -webkit-line-clamp: unset;
   line-clamp: unset;
 }
 
-.list-view .file-meta-mobile {
+.list-view .file-card .file-meta-mobile {
   display: none;
 }
 
-.list-view .folder-meta {
-  flex: 1;
-  text-align: left;
-}
-
+/* Khung căn chỉnh cho các cột thông tin mô tả (size, ngày sửa) trong list view */
 .list-view .file-meta-col {
   flex: 1;
   font-size: 13px;
@@ -705,46 +581,71 @@ body {
   flex: 1;
 }
 
+/* Huy hiệu (Badge) mô tả trạng thái chia sẻ: 11px – 12px, Medium (500), Line-height 1-1.2, padding 4px 8px, bo tròn 999px */
 .shared-badge {
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 500;
   padding: 4px 8px;
-  border-radius: 12px;
-  background-color: #f3f4f6;
-  color: #9ca3af;
-}
-
-.shared-badge.active {
-  background-color: #eff6ff;
-  color: #3b82f6;
-}
-
-/* Hide extra columns in Grid View */
-.grid-files:not(.list-view) .file-meta-col,
-.grid-folders:not(.list-view) .folder-meta-col {
-  display: none;
-}
-
-.grid-files:not(.list-view) .file-info-main {
-  margin-top: auto;
-}
-
-.list-header {
-  display: none;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: #64748b;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  display: inline-flex;
   align-items: center;
-  padding: 0 20px 8px 20px;
-  gap: 16px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  gap: 4px;
+  line-height: 1.2;
 }
 
-.list-view .list-header {
+/* Huy hiệu đổi thành nền xanh khi trạng thái là "Đã chia sẻ" */
+.shared-badge.active {
+  background-color: rgba(239, 246, 255, 0.95);
+  color: #2563eb;
+  border-color: rgba(37, 99, 235, 0.2);
+}
+
+/* Khi được chia sẻ (quyền xem/sửa) */
+.shared-badge.active.shared-received {
+  background-color: rgba(240, 253, 244, 0.95);
+  color: #16a34a;
+  border-color: rgba(22, 163, 74, 0.2);
+}
+
+/* Ẩn bớt thông tin dạng cột nếu không bật chế độ list-view (và luôn ẩn trên folder-card) */
+.content-scroll:not(.list-view) .file-meta-col,
+.folder-meta-col,
+.folder-card .file-meta-col {
+  display: none !important;
+}
+
+/* Hiển thị avatar và tên của người đã chia sẻ tệp/thư mục ở phía dưới thẻ tệp */
+.shared-user-meta {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
 }
 
-.list-header .col-name { flex: 2; padding-left: 48px; } /* Icon space */
-.list-header .col-date { flex: 1; }
-.list-header .col-size { flex: 1; }
-.list-header .col-shared { flex: 1; }
+.shared-user-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: white;
+  font-weight: 600;
+}
+
+.shared-user-name {
+  font-size: 13px;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -36,7 +36,8 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .csrf(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/**").permitAll() // Cho phép truy cập tự do vào các API Auth
+                .requestMatchers("/api/auth/verify-email", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll() // Cho phép xác thực email & đặt lại mật khẩu công khai
+                .requestMatchers("/api/auth/**", "/api/public/**", "/actuator/**").permitAll() // Cho phép truy cập tự do Auth và Public share links
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
