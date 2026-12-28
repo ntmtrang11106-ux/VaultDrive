@@ -1,6 +1,7 @@
 package com.example.vault_drive.security;
 
 import com.example.vault_drive.entity.SecurityLog;
+import com.example.vault_drive.service.IpBlockService;
 import com.example.vault_drive.repository.SecurityLogRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -16,6 +17,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.net.URLDecoder;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import org.springframework.beans.factory.annotation.Value;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -32,6 +36,9 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
 
     private final MeterRegistry meterRegistry;
     private final SecurityLogRepository securityLogRepository;
+    private final IpBlockService blocks;
+    @Value("${vaultdrive.trusted-proxy:}")
+    private String trustedProxy = "";
 
     // Bộ đếm DDoS (Rate Limiting)
     private final Map<String, AtomicInteger> normalRequestCounts = new ConcurrentHashMap<>();
@@ -53,7 +60,9 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
             "(?i)(\\.\\./|\\.\\.\\\\|/etc/passwd|c:\\\\windows|boot\\.ini)"
     );
 
-    public SecurityMetricsFilter(MeterRegistry meterRegistry, SecurityLogRepository securityLogRepository) {
+    public SecurityMetricsFilter(MeterRegistry meterRegistry, SecurityLogRepository securityLogRepository,
+                                 IpBlockService blocks) {
+        this.blocks = blocks;
         this.meterRegistry = meterRegistry;
         this.securityLogRepository = securityLogRepository;
     }
@@ -87,6 +96,14 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
         }
 
         String clientIp = extractClientIp(request);
+        // Only role-protected recovery endpoints remain accessible to a signed-in admin.
+        boolean preflight = org.springframework.web.cors.CorsUtils.isPreFlightRequest(request);
+        boolean management = (("GET".equals(request.getMethod()) || preflight) && uri.equals("/api/admin/blocked-ips"))
+                || (("DELETE".equals(request.getMethod()) || preflight) && uri.matches("/api/admin/blocked-ips/[0-9]+"));
+        if (!management && blocks.isBlocked(clientIp)) {
+            blockRequest(response, 403, "IP đang bị chặn. Vui lòng liên hệ quản trị viên để gỡ chặn.");
+            return;
+        }
 
         // 1. KIỂM TRA CHỐNG TẤN CÔNG DDOS
         long now = System.currentTimeMillis();
@@ -135,7 +152,7 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
             decodedPayload = combinedRaw;
         }
 
-        // 3. WAF: BẮT MÃ ĐỘC VÀ CHẶN REQUEST (Nhưng không khóa IP vĩnh viễn)
+        // 3. Inspect content and count violations toward an administrative block.
         if (PATH_TRAVERSAL_PATTERN.matcher(decodedPayload).find()) {
             recordSecurityEvent(clientIp, "Path Traversal", "Chặn gói tin", "NGHIÊM TRỌNG");
             blockRequest(response, HttpServletResponse.SC_FORBIDDEN, "Cảnh báo SOC: Phát hiện truy cập tệp tin trái phép (Path Traversal)!");
@@ -164,7 +181,8 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
         try {
             SecurityLog log = new SecurityLog(ip, type, action, severity);
             log.setDetectedAt(now);
-            SecurityLog saved = securityLogRepository.save(log);
+            SecurityLog saved = blocks.record(log);
+            action = saved.getAction();
             if (saved.getId() != null) syncedIds.add(saved.getId());
         } catch (Exception e) {
             System.err.println("Lỗi lưu DB: " + e.getMessage());
@@ -183,10 +201,16 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
     }
 
     private String extractClientIp(HttpServletRequest request) {
-        String xff = request.getHeader("X-Forwarded-For");
-        if (xff != null && !xff.isBlank()) return xff.split(",")[0].trim();
+        String peer = request.getRemoteAddr();
         String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) return realIp.trim();
-        return request.getRemoteAddr();
+        if (trustedProxy.isBlank() || realIp == null || realIp.isBlank()) return peer;
+        try {
+            for (InetAddress proxy : InetAddress.getAllByName(trustedProxy)) {
+                if (proxy.getHostAddress().equals(peer)) return realIp.trim();
+            }
+        } catch (UnknownHostException ignored) {
+            // Never trust forwarded headers when the configured proxy cannot be resolved.
+        }
+        return peer;
     }
 }

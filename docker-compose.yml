@@ -46,11 +46,12 @@ services:
     container_name: springboot_app
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     dns:
       - 8.8.8.8
       - 1.1.1.1
     environment:
+      - VAULTDRIVE_TRUSTED_PROXY=nginx
       - TZ=Asia/Ho_Chi_Minh
       - SPRING_DATASOURCE_URL=jdbc:sqlserver://sqlserver_db:1433;databaseName=VaultDriveDB;encrypt=false;trustServerCertificate=true
       - SPRING_DATASOURCE_USERNAME=sa

@@ -30,6 +30,10 @@ public class SecurityLog {
     @Column(nullable = false)
     private LocalDateTime detectedAt;
 
+    private String adminEmail;
+    public String getAdminEmail() { return adminEmail; }
+    public void setAdminEmail(String adminEmail) { this.adminEmail = adminEmail; }
+
     public SecurityLog() {}
 
     public SecurityLog(String ip, String type, String action, String severity) {
