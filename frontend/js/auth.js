@@ -1,17 +1,18 @@
 (function () {
-    const isLiveServer = window.location.port === "5500" || window.location.port === "5501";
-    const LOCAL_BACKEND = "http://localhost:8080";
-    window.API_BASE = isLiveServer ? LOCAL_BACKEND : "";
-    if (isLiveServer && !window.__fetchIntercepted) {
-        window.__fetchIntercepted = true;
-        const originalFetch = window.fetch;
-        window.fetch = function (url, options) {
-            if (typeof url === "string" && url.startsWith("/api/")) {
-                url = LOCAL_BACKEND + url;
-            }
-            return originalFetch(url, options);
-        };
-    }
+  const isLiveServer =
+    window.location.port === "5500" || window.location.port === "5501";
+  const LOCAL_BACKEND = "http://localhost:8080";
+  window.API_BASE = isLiveServer ? LOCAL_BACKEND : "";
+  if (isLiveServer && !window.__fetchIntercepted) {
+    window.__fetchIntercepted = true;
+    const originalFetch = window.fetch;
+    window.fetch = function (url, options) {
+      if (typeof url === "string" && url.startsWith("/api/")) {
+        url = LOCAL_BACKEND + url;
+      }
+      return originalFetch(url, options);
+    };
+  }
 })();
 // Cấu hình đường dẫn gốc đến Backend API của phần đăng nhập/đăng ký
 const API_BASE_URL = "/api/auth";
@@ -74,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
 
-      const email = document.getElementById("email").value;
+      const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
       const errorEl = document.getElementById("errorMessage");
       const btn = document.getElementById("loginBtn");
@@ -120,21 +121,13 @@ document.addEventListener("DOMContentLoaded", () => {
           body: JSON.stringify({ email: email, password: password }),
         });
 
-        // Nếu API trả về mã lỗi (không phải 2xx), trích xuất thông điệp chi tiết từ backend
+        // Nếu API trả về mã lỗi (sai mật khẩu, chưa xác thực email, 429...), hiển thị đúng message từ backend
         if (!response.ok) {
-          let errorMsg = "Email hoặc mật khẩu không đúng. Vui lòng thử lại.";
-          try {
-            const errorObj = await response.json();
-            errorMsg = errorObj.error || errorObj.message || errorMsg;
-          } catch (e) {
-            try {
-              const text = await response.text();
-              if (text && !text.startsWith("{")) errorMsg = text;
-            } catch (_) {}
-          }
-          errorEl.textContent = errorMsg;
-          errorEl.style.display = "block";
-          return;
+          const message = await extractErrorMessage(
+            response,
+            "Email hoặc mật khẩu không đúng. Vui lòng thử lại.",
+          );
+          throw new Error(message);
         }
 
         const data = await response.json();
@@ -344,8 +337,7 @@ document.addEventListener("DOMContentLoaded", () => {
         showFieldError("password", "Vui lòng tạo mật khẩu!");
         return false;
       }
-      const pwdRegex =
-        /^[A-Z](?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{7,}$/;
+      const pwdRegex = /^[A-Z](?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{7,}$/;
       if (!pwdRegex.test(val)) {
         showFieldError(
           "password",
@@ -452,148 +444,20 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         if (!response.ok) {
-          let errData = null;
-          let errMsg = "Đăng ký thất bại. Vui lòng thử lại!";
-          try {
-            errData = await response.json();
-            errMsg = errData.error || errData.message || errMsg;
-          } catch (_) {
-            try {
-              const text = await response.text();
-              if (text) {
-                try {
-                  const parsed = JSON.parse(text);
-                  errMsg = parsed.error || parsed.message || errMsg;
-                } catch (_) {
-                  errMsg = text;
-                }
-              }
-            } catch (_) {}
-          }
-
-          // Trích xuất chuỗi thông báo nếu errMsg vẫn là chuỗi JSON
-          if (typeof errMsg === "string" && errMsg.trim().startsWith("{")) {
-            try {
-              const parsed = JSON.parse(errMsg);
-              errMsg = parsed.error || parsed.message || errMsg;
-            } catch (_) {}
-          }
-
-          const lowerMsg = (errMsg || "").toLowerCase();
-          let handledField = false;
-
-          // 1. Phân tích nếu Backend trả về danh sách lỗi theo từng trường (Validation errors map)
-          if (
-            errData &&
-            typeof errData.errors === "object" &&
-            errData.errors !== null
-          ) {
-            Object.keys(errData.errors).forEach((fKey) => {
-              const fieldId = fKey.toLowerCase();
-              const fMsg = errData.errors[fKey];
-              if (document.getElementById(fieldId + "Error")) {
-                showFieldError(fieldId, fMsg);
-                handledField = true;
-              } else if (fieldId === "fullname" || fieldId === "name") {
-                showFieldError("fullname", fMsg);
-                handledField = true;
-              }
-            });
-          }
-
-          // 2. Nhận diện theo từ khóa trong thông báo lỗi để hiển thị dưới ô nhập tương ứng
-          if (!handledField && errMsg) {
-            if (lowerMsg.includes("email")) {
-              showFieldError("email", errMsg);
-              handledField = true;
-            } else if (
-              lowerMsg.includes("phone") ||
-              lowerMsg.includes("thoại") ||
-              lowerMsg.includes("số điện thoại")
-            ) {
-              showFieldError("phone", errMsg);
-              handledField = true;
-            } else if (
-              lowerMsg.includes("password") ||
-              lowerMsg.includes("mật khẩu")
-            ) {
-              showFieldError("password", errMsg);
-              handledField = true;
-            } else if (
-              lowerMsg.includes("name") ||
-              lowerMsg.includes("tên") ||
-              lowerMsg.includes("họ")
-            ) {
-              showFieldError("fullname", errMsg);
-              handledField = true;
-            } else if (
-              lowerMsg.includes("dob") ||
-              lowerMsg.includes("ngày sinh")
-            ) {
-              showFieldError("dob", errMsg);
-              handledField = true;
-            } else if (
-              lowerMsg.includes("gender") ||
-              lowerMsg.includes("giới tính")
-            ) {
-              showFieldError("gender", errMsg);
-              handledField = true;
-            }
-          }
-
-          // 3. Nếu không map được vào ô nhập nào thì mới hiện ở khung thông báo chung
-          if (!handledField) {
-            errorEl.textContent =
-              errMsg || "Đăng ký thất bại. Vui lòng thử lại!";
-            errorEl.style.display = "block";
-          }
-          return;
-        }
-
-        // Đăng ký thành công, tự động đăng nhập
-        const loginResponse = await fetch(`${API_BASE_URL}/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: email, password: password }),
-        });
-
-        if (!loginResponse.ok) {
-          throw new Error(
-            "Đăng ký thành công nhưng đăng nhập tự động thất bại. Vui lòng thử đăng nhập thủ công.",
+          const message = await extractErrorMessage(
+            response,
+            "Đăng ký thất bại. Email có thể đã được sử dụng.",
           );
+          throw new Error(message);
         }
 
-        const data = await loginResponse.json();
+        const data = await response.json().catch(() => ({}));
+        const backendMessage = data.message || "Đăng ký tài khoản thành công!";
 
-        // Lưu thông tin đăng nhập
-        localStorage.setItem("jwt_token", data.accessToken);
-        localStorage.setItem("user_role", data.role);
-        if (data.email) {
-          localStorage.setItem("user_email", data.email);
-        }
-        if (fullname) {
-          localStorage.setItem("user_fullname", fullname);
-          localStorage.setItem(
-            "mock_user_profile",
-            JSON.stringify({
-              fullName: fullname,
-              email: data.email || email,
-              phone: phone,
-              dob: dob,
-              gender: gender ? gender.toUpperCase() : "",
-            }),
-          );
-        }
-
-        // Thông báo và chuyển hướng trực tiếp vào trang dashboard
-        successEl.textContent = "Đăng ký thành công! Đang vào hệ thống...";
+        // Nhắc người dùng kiểm tra Gmail (bao gồm Spam) để xác thực trước khi đăng nhập
+        successEl.textContent = `${backendMessage} Vui lòng kiểm tra hộp thư Gmail (kể cả mục Spam/Thư rác) và bấm vào liên kết xác thực trước khi đăng nhập.`;
         successEl.style.display = "block";
-
-        setTimeout(() => {
-          const regParams = new URLSearchParams(window.location.search);
-          const redirectUrl = regParams.get("redirect");
-          window.location.href = redirectUrl || "dashboard.html";
-        }, 100);
+        registerForm.reset();
       } catch (err) {
         let msg = err.message || "Có lỗi xảy ra, vui lòng thử lại.";
         if (typeof msg === "string" && msg.startsWith("{")) {
@@ -607,7 +471,10 @@ document.addEventListener("DOMContentLoaded", () => {
           showFieldError("email", msg);
         } else if (lowerMsg.includes("phone") || lowerMsg.includes("thoại")) {
           showFieldError("phone", msg);
-        } else if (lowerMsg.includes("password") || lowerMsg.includes("mật khẩu")) {
+        } else if (
+          lowerMsg.includes("password") ||
+          lowerMsg.includes("mật khẩu")
+        ) {
           showFieldError("password", msg);
         } else {
           errorEl.textContent = msg;
@@ -626,7 +493,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (forgotForm) {
     forgotForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const email = document.getElementById("email").value;
+      const email = document.getElementById("email").value.trim();
       const errorEl = document.getElementById("errorMessage");
       const successEl = document.getElementById("successMessage");
       const btn = document.getElementById("forgotBtn");
@@ -638,16 +505,34 @@ document.addEventListener("DOMContentLoaded", () => {
         showFieldError("email", "Vui lòng nhập địa chỉ email!");
         return;
       }
+      if (!isValidEmail(email)) {
+        showFieldError("email", "Định dạng email không hợp lệ!");
+        return;
+      }
 
       setLoading(btn, true);
       try {
-        // Giả lập gọi API thành công (bạn sẽ thay bằng fetch thực tế sau)
-        await new Promise((r) => setTimeout(r, 1000));
+        const response = await fetch(`${API_BASE_URL}/forgot-password`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email }),
+        });
+
+        if (!response.ok) {
+          const message = await extractErrorMessage(
+            response,
+            "Không thể gửi yêu cầu khôi phục mật khẩu. Vui lòng thử lại.",
+          );
+          throw new Error(message);
+        }
+
+        const data = await response.json().catch(() => ({}));
         successEl.textContent =
-          "Liên kết khôi phục đã được gửi đến email của bạn.";
+          data.message ||
+          "Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu đã được gửi.";
         successEl.style.display = "block";
       } catch (err) {
-        errorEl.textContent = "Có lỗi xảy ra, vui lòng thử lại.";
+        errorEl.textContent = err.message || "Có lỗi xảy ra, vui lòng thử lại.";
         errorEl.style.display = "block";
       } finally {
         setLoading(btn, false);
@@ -660,6 +545,22 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================
   const resetForm = document.getElementById("resetPasswordForm");
   if (resetForm) {
+    const urlParams = new URLSearchParams(window.location.search);
+    const resetToken = (urlParams.get("token") || "").trim();
+    const errorElInit = document.getElementById("errorMessage");
+    const resetBtnInit = document.getElementById("resetBtn");
+
+    if (!resetToken) {
+      if (errorElInit) {
+        errorElInit.textContent =
+          "Liên kết đặt lại mật khẩu không hợp lệ hoặc thiếu token. Vui lòng yêu cầu gửi lại email.";
+        errorElInit.style.display = "block";
+      }
+      if (resetBtnInit) {
+        resetBtnInit.disabled = true;
+      }
+    }
+
     resetForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const password = document.getElementById("password").value;
@@ -670,6 +571,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       clearErrors(resetForm);
       successEl.style.display = "none";
+
+      if (!resetToken) {
+        errorEl.textContent =
+          "Liên kết đặt lại mật khẩu không hợp lệ hoặc thiếu token. Vui lòng yêu cầu gửi lại email.";
+        errorEl.style.display = "block";
+        return;
+      }
 
       let hasError = false;
       if (!password) {
@@ -682,7 +590,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       if (hasError) return;
 
-      const pwdRegex = /^[A-Z](?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{7,}$/;
+      const pwdRegex =
+        /^[A-Z](?=.*\d)(?=.*[@$!%*?&#^~_.\-+])[A-Za-z\d@$!%*?&#^~_.\-+]{7,}$/;
       if (!pwdRegex.test(password)) {
         showFieldError(
           "password",
@@ -697,26 +606,149 @@ document.addEventListener("DOMContentLoaded", () => {
       if (hasError) return;
 
       setLoading(btn, true);
+      let resetSucceeded = false;
       try {
-        // Giả lập gọi API thành công
-        await new Promise((r) => setTimeout(r, 1000));
-        successEl.textContent = "Đổi mật khẩu thành công! Đang chuyển hướng...";
+        const response = await fetch(`${API_BASE_URL}/reset-password`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            token: resetToken,
+            newPassword: password,
+            confirmPassword: confirmPassword,
+          }),
+        });
+
+        if (!response.ok) {
+          const message = await extractErrorMessage(
+            response,
+            "Đặt lại mật khẩu thất bại. Liên kết có thể đã hết hạn hoặc đã được sử dụng.",
+          );
+          throw new Error(message);
+        }
+
+        const data = await response.json().catch(() => ({}));
+        resetSucceeded = true;
+        successEl.textContent =
+          (data.message || "Đặt lại mật khẩu thành công!") +
+          " Đang chuyển về trang Đăng nhập...";
         successEl.style.display = "block";
+        resetForm.reset();
+
         setTimeout(() => {
           window.location.href = "login.html";
-        }, 2000);
+        }, 2500);
       } catch (err) {
-        errorEl.textContent = "Có lỗi xảy ra, vui lòng thử lại.";
+        errorEl.textContent = err.message || "Có lỗi xảy ra, vui lòng thử lại.";
         errorEl.style.display = "block";
       } finally {
         setLoading(btn, false);
+        if (resetSucceeded && btn) {
+          btn.disabled = true;
+        }
       }
     });
   }
 
   // ==========================================
-  // 5. HÀM HỖ TRỢ (UTILITIES)
+  // 5. XỬ LÝ XÁC THỰC EMAIL (VERIFY EMAIL)
   // ==========================================
+  const verifyContainer = document.getElementById("verifyEmailContainer");
+  if (verifyContainer) {
+    const loadingState = document.getElementById("verifyLoading");
+    const successState = document.getElementById("verifySuccess");
+    const errorState = document.getElementById("verifyError");
+    const successText = document.getElementById("verifySuccessText");
+    const errorText = document.getElementById("verifyErrorText");
+
+    const showVerifyState = (state, message) => {
+      if (loadingState) loadingState.style.display = "none";
+      if (successState) successState.style.display = "none";
+      if (errorState) errorState.style.display = "none";
+
+      if (state === "success") {
+        if (successText && message) successText.textContent = message;
+        if (successState) successState.style.display = "flex";
+      } else {
+        if (errorText && message) errorText.textContent = message;
+        if (errorState) errorState.style.display = "flex";
+      }
+    };
+
+    const token = (
+      new URLSearchParams(window.location.search).get("token") || ""
+    ).trim();
+    if (!token) {
+      showVerifyState(
+        "error",
+        "Liên kết xác thực không hợp lệ hoặc thiếu token. Vui lòng kiểm tra lại email.",
+      );
+    } else {
+      (async () => {
+        try {
+          const response = await fetch(
+            `${API_BASE_URL}/verify-email?token=${encodeURIComponent(token)}`,
+            { method: "GET" },
+          );
+
+          if (!response.ok) {
+            const message = await extractErrorMessage(
+              response,
+              "Liên kết xác thực không hợp lệ, đã hết hạn hoặc đã được sử dụng.",
+            );
+            throw new Error(message);
+          }
+
+          const data = await response.json().catch(() => ({}));
+          showVerifyState(
+            "success",
+            data.message ||
+              "Xác thực email thành công! Bạn có thể đăng nhập ngay bây giờ.",
+          );
+        } catch (err) {
+          showVerifyState(
+            "error",
+            err.message ||
+              "Liên kết xác thực không hợp lệ, đã hết hạn hoặc đã được sử dụng.",
+          );
+        }
+      })();
+    }
+  }
+
+  // ==========================================
+  // 6. HÀM HỖ TRỢ (UTILITIES)
+  // ==========================================
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  }
+
+  async function extractErrorMessage(response, fallbackMessage) {
+    try {
+      const rawText = await response.text();
+      if (!rawText) return fallbackMessage;
+      try {
+        const parsed = JSON.parse(rawText);
+        if (
+          parsed &&
+          typeof parsed.message === "string" &&
+          parsed.message.trim()
+        ) {
+          return parsed.message.trim();
+        }
+        if (parsed && typeof parsed.error === "string" && parsed.error.trim()) {
+          return parsed.error.trim();
+        }
+      } catch {
+        // Phản hồi không phải JSON
+      }
+      if (!rawText.trim().startsWith("<")) {
+        return rawText.trim();
+      }
+      return fallbackMessage;
+    } catch {
+      return fallbackMessage;
+    }
+  }
   // Hàm này giúp bật/tắt icon quay vòng tròn trên nút bấm, và vô hiệu hóa nút để tránh người dùng nhấn 2 lần
   function setLoading(btnElement, isLoading) {
     if (isLoading) {

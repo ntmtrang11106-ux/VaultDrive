@@ -38,6 +38,7 @@ public class DataSeeder {
                 admin.setPhone("0905123456");
                 admin.setDob(LocalDate.of(2000, 1, 1));
                 admin.setGender("FEMALE");
+                admin.setIsEmailVerified(true);
                 admin = userRepository.save(admin);
                 userStorageRepository.save(new UserStorage(admin, defaultPlan, 0L));
 
@@ -50,6 +51,7 @@ public class DataSeeder {
                 user1.setPhone("0914111222");
                 user1.setDob(LocalDate.of(2003, 5, 20));
                 user1.setGender("FEMALE");
+                user1.setIsEmailVerified(true);
                 user1 = userRepository.save(user1);
                 userStorageRepository.save(new UserStorage(user1, defaultPlan, 0L));
 
@@ -62,6 +64,7 @@ public class DataSeeder {
                 user2.setPhone("0987654321");
                 user2.setDob(LocalDate.of(2002, 10, 15));
                 user2.setGender("MALE");
+                user2.setIsEmailVerified(true);
                 user2 = userRepository.save(user2);
                 userStorageRepository.save(new UserStorage(user2, defaultPlan, 0L));
 

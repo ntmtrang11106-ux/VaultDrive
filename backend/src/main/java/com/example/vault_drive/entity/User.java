@@ -1,6 +1,7 @@
 package com.example.vault_drive.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.Nationalized;
 import java.time.LocalDate;
 
@@ -30,6 +31,10 @@ public class User {
     private LocalDate dob; // Ngày sinh (yyyy-MM-dd)
 
     private String gender; // "MALE", "FEMALE", "OTHER"
+
+    @Column(name = "is_email_verified", nullable = false)
+    @ColumnDefault("1")
+    private Boolean isEmailVerified = false;
 
     public User() {
     }
@@ -108,5 +113,13 @@ public class User {
 
     public void setGender(String gender) {
         this.gender = gender;
+    }
+
+    public Boolean getIsEmailVerified() {
+        return isEmailVerified;
+    }
+
+    public void setIsEmailVerified(Boolean isEmailVerified) {
+        this.isEmailVerified = isEmailVerified;
     }
 }
