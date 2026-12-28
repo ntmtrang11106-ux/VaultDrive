@@ -1,7 +1,6 @@
 package com.example.vault_drive.security;
 
 import com.example.vault_drive.entity.SecurityLog;
-import com.example.vault_drive.service.IpBlockService;
 import com.example.vault_drive.repository.SecurityLogRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -36,7 +35,7 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
 
     private final MeterRegistry meterRegistry;
     private final SecurityLogRepository securityLogRepository;
-    private final IpBlockService blocks;
+    private final IpBlockPolicy policy = new IpBlockPolicy();
     @Value("${vaultdrive.trusted-proxy:}")
     private String trustedProxy = "";
 
@@ -60,9 +59,7 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
             "(?i)(\\.\\./|\\.\\.\\\\|/etc/passwd|c:\\\\windows|boot\\.ini)"
     );
 
-    public SecurityMetricsFilter(MeterRegistry meterRegistry, SecurityLogRepository securityLogRepository,
-                                 IpBlockService blocks) {
-        this.blocks = blocks;
+    public SecurityMetricsFilter(MeterRegistry meterRegistry, SecurityLogRepository securityLogRepository) {
         this.meterRegistry = meterRegistry;
         this.securityLogRepository = securityLogRepository;
     }
@@ -71,8 +68,10 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
     public void restoreLogsFromDatabase() {
         try {
             List<SecurityLog> logs = securityLogRepository.findAll();
+            LocalDateTime now = LocalDateTime.now();
             for (SecurityLog log : logs) {
                 if (log.getId() != null && !syncedIds.add(log.getId())) continue;
+                policy.restore(log.getIp(), log.getAction(), log.getDetectedAt(), now);
                 String tStr = log.getDetectedAt() != null ? log.getDetectedAt().format(TIME_FMT) : LocalDateTime.now().format(TIME_FMT);
                 Counter.builder("vaultdrive_security_events_total")
                         .tag("detected_at", tStr).tag("ip", log.getIp())
@@ -96,12 +95,8 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
         }
 
         String clientIp = extractClientIp(request);
-        // Only role-protected recovery endpoints remain accessible to a signed-in admin.
-        boolean preflight = org.springframework.web.cors.CorsUtils.isPreFlightRequest(request);
-        boolean management = (("GET".equals(request.getMethod()) || preflight) && uri.equals("/api/admin/blocked-ips"))
-                || (("DELETE".equals(request.getMethod()) || preflight) && uri.matches("/api/admin/blocked-ips/[0-9]+"));
-        if (!management && blocks.isBlocked(clientIp)) {
-            blockRequest(response, 403, "IP đang bị chặn. Vui lòng liên hệ quản trị viên để gỡ chặn.");
+        if (policy.blocked(clientIp, LocalDateTime.now())) {
+            blockRequest(response, 403, "IP đang bị khóa tạm thời do vi phạm nhiều lần. Vui lòng thử lại sau.");
             return;
         }
 
@@ -152,7 +147,7 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
             decodedPayload = combinedRaw;
         }
 
-        // 3. Inspect content and count violations toward an administrative block.
+        // 3. WAF: BẮT MÃ ĐỘC VÀ CHẶN REQUEST (Nhưng không khóa IP vĩnh viễn)
         if (PATH_TRAVERSAL_PATTERN.matcher(decodedPayload).find()) {
             recordSecurityEvent(clientIp, "Path Traversal", "Chặn gói tin", "NGHIÊM TRỌNG");
             blockRequest(response, HttpServletResponse.SC_FORBIDDEN, "Cảnh báo SOC: Phát hiện truy cập tệp tin trái phép (Path Traversal)!");
@@ -178,11 +173,11 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
 
     private void recordSecurityEvent(String ip, String type, String action, String severity) {
         LocalDateTime now = LocalDateTime.now();
+        action = policy.record(ip, type, action, now);
         try {
             SecurityLog log = new SecurityLog(ip, type, action, severity);
             log.setDetectedAt(now);
-            SecurityLog saved = blocks.record(log);
-            action = saved.getAction();
+            SecurityLog saved = securityLogRepository.save(log);
             if (saved.getId() != null) syncedIds.add(saved.getId());
         } catch (Exception e) {
             System.err.println("Lỗi lưu DB: " + e.getMessage());

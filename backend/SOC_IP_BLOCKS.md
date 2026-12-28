@@ -1,27 +1,17 @@
-# Quản lý IP bị chặn
+﻿# Khóa IP tự động trong 5 phút
 
-Spring Boot lưu các lệnh chặn đang hiệu lực trong bảng `blocked_ips`. Cấu hình Hibernate `ddl-auto=update` tạo bảng và thêm cột `admin_email` vào `security_logs`. Giữ nguyên dữ liệu hai bảng khi triển khai lại.
+Spring Boot đếm riêng từng IP trong cửa sổ trượt 10 phút. SQLi, XSS và Path Traversal cùng tính vào ngưỡng. Mỗi yêu cầu khớp mẫu bị từ chối với mã 403. Lần thứ 5 kích hoạt khóa 5 phút và ghi hành động `Khóa IP 5 phút` trong `security_logs`.
 
-Trong 10 phút gần nhất, lần thứ năm cùng IP khớp SQLi, XSS hoặc Path Traversal sẽ tạo một lệnh chặn. HTTP Flood chỉ giới hạn tốc độ. Lệnh chặn không hết hạn. Khi gỡ, hệ thống ghi sự kiện `IP_UNBLOCKED` kèm email admin và đếm lại từ đầu. Nhật ký trước lần gỡ vẫn được giữ. Các log lịch sử đơn thuần không tạo lại lệnh chặn khi khởi động.
+Trong thời gian khóa, bộ lọc trả 403 cho các yêu cầu API thông thường từ IP này, kể cả đăng nhập. Gửi thêm yêu cầu không kéo dài thời gian khóa. Khi hết hạn, yêu cầu tiếp theo đi qua các bước kiểm tra bình thường và số lần vi phạm được tính lại từ 0. Không có API gỡ chặn thủ công.
 
-## API dành cho ROLE_ADMIN
+HTTP Flood vẫn được giới hạn riêng với mã 429. Các lượt vượt ngưỡng tốc độ không cộng vào 5 lần vi phạm nội dung.
 
-Gửi `Authorization: Bearer <JWT>`. Backend kiểm tra quyền trong JWT và tài khoản hiện tại. Nếu admin đang dùng chung IP bị chặn, phiên admin còn hiệu lực vẫn có thể gọi hai API quản lý. Nếu cần đăng nhập lại, dùng một IP khác chưa bị chặn.
+## Khởi động lại
 
-### GET /api/admin/blocked-ips
+Bộ đếm chưa đạt ngưỡng nằm trong RAM. Khi khởi động lại, backend đọc nhật ký đã lưu và chỉ khôi phục thời gian còn lại của các khóa 5 phút. Ví dụ, khóa lúc 10:04 và khởi động lại lúc 10:07 thì IP được mở lúc 10:09. Bảng `blocked_ips` của phiên bản quản trị cũ không còn được truy vấn. Bản sửa không xóa dữ liệu cũ.
 
-Trả về HTTP 200 với danh sách mới nhất trước hoặc `[]` nếu không có IP đang bị chặn. Ví dụ dữ liệu minh họa theo giờ cục bộ của backend.
+## Kiểm tra trên máy phát triển
 
-```json
-[{"id":17,"ip":"192.0.2.51","blockedAt":"2026-12-28T10:04:00","triggerType":"XSS"}]
-```
+Trong thư mục backend, chạy `.\mvnw.cmd "-Dtest=IpBlockPolicyTest" test` bằng PowerShell. Các kiểm thử dùng mốc thời gian giả lập để kiểm tra giây 299 và 300, không cần chờ 5 phút hay gây khóa IP máy thật.
 
-`triggerType` là loại vi phạm cuối cùng làm IP đạt ngưỡng. Năm vi phạm có thể thuộc ba loại khác nhau.
-
-### DELETE /api/admin/blocked-ips/17
-
-Dùng `id` của lần chặn được chọn. Thành công trả 204 và không có body. Nếu lệnh chặn đã được gỡ, trả 404. Cả hai trường hợp nên tải lại danh sách. IP bị chặn lại sẽ có mã mới.
-
-## Phạm vi
-
-Áp dụng cho một instance Spring Boot như cấu hình Compose của dự án. Nginx vẫn giới hạn lưu lượng độc lập. Backend chỉ tin X-Real-IP từ proxy đã cấu hình và chỉ công bố cổng 8080 trên localhost. Địa chỉ IP có thể dùng chung giữa nhiều người.
+Cấu hình hiện tại dùng một backend. Nhiều người cùng IP có thể cùng chịu ảnh hưởng. Nginx giới hạn tốc độ độc lập với quy tắc khóa IP của Spring.
