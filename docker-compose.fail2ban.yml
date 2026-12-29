@@ -1,0 +1,20 @@
+services:
+  fail2ban:
+    image: crazymax/fail2ban:1.1.0@sha256:2bc26b68f373ce6e52bbd181de2937a6694f72b74ddf15bbd1b25e90553dcda3
+    restart: unless-stopped
+    network_mode: service:nginx
+    depends_on:
+      nginx:
+        condition: service_started
+        restart: true
+    cap_add:
+      - NET_ADMIN
+    healthcheck:
+      test: ["CMD", "fail2ban-client", "status", "vaultdrive"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - ./nginx_logs:/var/log/nginx:ro
+      - ./fail2ban/jail.d:/data/jail.d:ro
+      - ./fail2ban/filter.d:/data/filter.d:ro

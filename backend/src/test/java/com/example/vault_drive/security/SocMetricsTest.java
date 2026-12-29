@@ -182,7 +182,15 @@ class SocMetricsTest {
     @Test void activeGaugeCountsOnlyCurrentBlocks() throws Exception {
         var gauge = metrics.get("vaultdrive_blocked_ips").gauge();
         assertEquals(0, gauge.value());
-        for (int i = 0; i < 5; i++) request("/api/files", "q=javascript%3Avoid%280%29");
+        for (int i = 1; i <= 6; i++) {
+            var request = new MockHttpServletRequest("GET", "/api/files");
+            request.setRemoteAddr(IP);
+            request.setQueryString("q=javascript%3Avoid%280%29");
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request, response, (req, res) -> fail("Expected rejection"));
+            assertEquals(403, response.getStatus());
+            assertEquals(i == 5 ? "1" : null, response.getHeader("X-VaultDrive-Lock"));
+        }
         assertEquals(1, gauge.value());
         var policy = (IpBlockPolicy) ReflectionTestUtils.getField(filter, "policy");
         assertEquals(0, policy.activeCount(java.time.LocalDateTime.now().plusMinutes(5)));

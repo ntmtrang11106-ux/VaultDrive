@@ -120,14 +120,14 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
         if (isHighFrequencyUploadEndpoint(uri)) {
             int uploadReqs = uploadRequestCounts.computeIfAbsent(clientIp, k -> new AtomicInteger(0)).incrementAndGet();
             if (uploadReqs > 3000) {
-                if (uploadReqs == 3001) recordSecurityEvent(clientIp, "HTTP Flood (DDoS)", "Giới hạn tốc độ", "TRUNG BÌNH");
+                if (uploadReqs == 3001) recordSecurityEvent(response, clientIp, "HTTP Flood (DDoS)", "Giới hạn tốc độ", "TRUNG BÌNH");
                 blockRequest(response, 429, "Cảnh báo: Tốc độ tải tệp vượt ngưỡng tối đa (3000 req/10s)!");
                 return;
             }
         } else {
             int normalReqs = normalRequestCounts.computeIfAbsent(clientIp, k -> new AtomicInteger(0)).incrementAndGet();
             if (normalReqs > 40) {
-                if (normalReqs == 41) recordSecurityEvent(clientIp, "HTTP Flood (DDoS)", "Giới hạn tốc độ", "TRUNG BÌNH");
+                if (normalReqs == 41) recordSecurityEvent(response, clientIp, "HTTP Flood (DDoS)", "Giới hạn tốc độ", "TRUNG BÌNH");
                 blockRequest(response, 429, "Cảnh báo: Phát hiện truy cập bất thường (HTTP Flood)!");
                 return;
             }
@@ -152,17 +152,17 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
 
         // 3. WAF: BẮT MÃ ĐỘC VÀ CHẶN REQUEST (Nhưng không khóa IP vĩnh viễn)
         if (PATH_TRAVERSAL_PATTERN.matcher(decodedPayload).find()) {
-            recordSecurityEvent(clientIp, "Path Traversal", "Chặn gói tin", "NGHIÊM TRỌNG");
+            recordSecurityEvent(response, clientIp, "Path Traversal", "Chặn gói tin", "NGHIÊM TRỌNG");
             blockRequest(response, HttpServletResponse.SC_FORBIDDEN, "Cảnh báo SOC: Phát hiện truy cập tệp tin trái phép (Path Traversal)!");
             return;
         }
         if (SQLI_PATTERN.matcher(decodedPayload).find()) {
-            recordSecurityEvent(clientIp, "SQLi", "Chặn bởi tường lửa", "CAO");
+            recordSecurityEvent(response, clientIp, "SQLi", "Chặn bởi tường lửa", "CAO");
             blockRequest(response, HttpServletResponse.SC_FORBIDDEN, "Cảnh báo SOC: Phát hiện mã độc SQL Injection!");
             return;
         }
         if (XSS_PATTERN.matcher(decodedPayload).find()) {
-            recordSecurityEvent(clientIp, "XSS", "Chặn bởi tường lửa", "CAO");
+            recordSecurityEvent(response, clientIp, "XSS", "Chặn bởi tường lửa", "CAO");
             blockRequest(response, HttpServletResponse.SC_FORBIDDEN, "Cảnh báo SOC: Phát hiện mã độc XSS!");
             return;
         }
@@ -174,9 +174,12 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
         return uri.startsWith("/api/uploads") || uri.startsWith("/api/files/upload") || uri.startsWith("/api/folders") || uri.contains("/chunk");
     }
 
-    private void recordSecurityEvent(String ip, String type, String action, String severity) {
+    private void recordSecurityEvent(HttpServletResponse response, String ip, String type, String action, String severity) {
         LocalDateTime now = LocalDateTime.now();
         action = policy.record(ip, type, action, now);
+        if (IpBlockPolicy.LOCK_ACTION.equals(action)) {
+            response.setHeader("X-VaultDrive-Lock", "1");
+        }
         try {
             SecurityLog log = new SecurityLog(ip, type, action, severity);
             log.setDetectedAt(now);

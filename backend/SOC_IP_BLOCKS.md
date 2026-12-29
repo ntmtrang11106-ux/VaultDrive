@@ -6,6 +6,23 @@ Trong thời gian khóa, bộ lọc trả 403 cho các yêu cầu API thông th�
 
 HTTP Flood vẫn được giới hạn riêng với mã 429. Các lượt vượt ngưỡng tốc độ không cộng vào 5 lần vi phạm nội dung.
 
+## Fail2ban trên máy chủ Linux
+
+Chỉ bật khi Nginx nhận trực tiếp IP công cộng của khách. Nếu có CDN, proxy khác hoặc NAT dùng chung, cần kiểm tra kiến trúc trước để tránh khóa nhiều người cùng lúc. Không bật trên Docker Desktop để thử bằng IP gateway. Jail bỏ qua IP nội bộ và loopback.
+
+Lần thứ năm Spring Boot đặt header phản hồi nội bộ `X-VaultDrive-Lock: 1`. Với phản hồi 403 kèm header này, Nginx ghi giờ và IP kết nối vào `nginx_logs/vaultdrive-lock.log`, rồi ẩn header với trình duyệt. Fail2ban nhận một quyết định khóa đã đủ ngưỡng nên dùng `maxretry = 1`. Các 403 do phân quyền, 429 và yêu cầu bị từ chối trong thời gian khóa không tạo quyết định mới.
+
+Từ thư mục dự án trên VPS, sau khi kiểm tra cấu hình và IP nguồn, dùng cả hai tệp Compose trong những lần triển khai có Fail2ban. Tạo lại Nginx để nạp cấu hình mới. Khi tạo lại Nginx cần tạo lại Fail2ban để dùng chung không gian mạng.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.fail2ban.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.fail2ban.yml up -d --build --no-deps backend
+docker compose -f docker-compose.yml -f docker-compose.fail2ban.yml up -d --no-deps --force-recreate nginx fail2ban
+docker compose -f docker-compose.yml -f docker-compose.fail2ban.yml exec -T fail2ban fail2ban-client status vaultdrive
+```
+
+Fail2ban áp dụng iptables INPUT trên TCP 80 trong không gian mạng của Nginx. Lệnh chặn không áp dụng cho SSH của máy chủ. Sau độ trễ đọc log, trình duyệt có thể báo lỗi kết nối thay vì nhận HTTP 403. Thời gian chặn 300 giây tính từ khi Fail2ban áp dụng luật. Thẻ blacklist trên SOC vẫn đếm khóa của Spring Boot nên có thể lệch vài giây. Khi chỉ chạy Compose mặc định, Spring Boot vẫn khóa IP ở tầng ứng dụng.
+
 ## Khởi động lại
 
 Bộ đếm chưa đạt ngưỡng nằm trong RAM. Khi khởi động lại, backend đọc nhật ký đã lưu và chỉ khôi phục thời gian còn lại của các khóa 5 phút. Ví dụ, khóa lúc 10:04 và khởi động lại lúc 10:07 thì IP được mở lúc 10:09. Bảng `blocked_ips` của phiên bản quản trị cũ không còn được truy vấn. Bản sửa không xóa dữ liệu cũ.
