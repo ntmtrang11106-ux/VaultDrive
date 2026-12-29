@@ -307,6 +307,10 @@ public class UploadService {
      * Chỉ mở một transaction siêu ngắn sau khi ghép file xong để lưu FileItem & cập nhật Quota.
      */
     public FileItemResponse completeUploadSession(User user, String sessionId) {
+        return completeUploadSession(user, sessionId, false);
+    }
+
+    public FileItemResponse completeUploadSession(User user, String sessionId, boolean suppressNotification) {
         try {
             // 1. Pre-check session không khóa DB
             UploadSession session = uploadSessionRepository.findByIdAndIsDeletedFalse(sessionId)
@@ -443,13 +447,15 @@ public class UploadService {
                 currentSession.setStatus(UploadSession.Status.COMPLETED);
                 uploadSessionRepository.save(currentSession);
 
-                Notification notification = new Notification(
-                        session.getUser(),
-                        null,
-                        "Tải lên hoàn tất",
-                        "File '" + session.getFileName() + "' đã được tải lên thành công.",
-                        Notification.Type.UPLOAD_COMPLETE);
-                notificationRepository.save(notification);
+                if (!suppressNotification) {
+                    Notification notification = new Notification(
+                            session.getUser(),
+                            null,
+                            "Tải lên hoàn tất",
+                            "File '" + session.getFileName() + "' đã được tải lên thành công.",
+                            Notification.Type.UPLOAD_COMPLETE);
+                    notificationRepository.save(notification);
+                }
 
                 return saved;
             });
@@ -462,6 +468,19 @@ public class UploadService {
             // Đảm bảo luôn dọn sạch lock bộ nhớ cho sessionId tránh rò rỉ RAM
             sessionLocks.remove(sessionId);
         }
+    }
+
+    @Transactional
+    public void notifyFolderUploadComplete(User user, String folderName, int fileCount) {
+        String cleanName = (folderName != null && !folderName.isBlank()) ? folderName.trim() : "Thư mục";
+        String content = "Folder \"" + cleanName + "\" đã được tải lên thành công";
+        Notification notification = new Notification(
+                user,
+                null,
+                "Tải lên hoàn tất",
+                content,
+                Notification.Type.UPLOAD_COMPLETE);
+        notificationRepository.save(notification);
     }
 
     private String detectMimeTypeByExtension(String fileName) {

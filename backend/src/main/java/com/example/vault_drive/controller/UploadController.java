@@ -66,8 +66,26 @@ public class UploadController {
     }
 
     @PostMapping("/{sessionId}/complete")
-    public ResponseEntity<FileItemResponse> completeUpload(@PathVariable("sessionId") String sessionId) {
+    public ResponseEntity<FileItemResponse> completeUpload(
+            @PathVariable("sessionId") String sessionId,
+            @RequestParam(value = "suppressNotification", required = false, defaultValue = "false") boolean suppressNotification) {
         User user = accessControlService.getCurrentUser();
-        return ResponseEntity.ok(uploadService.completeUploadSession(user, sessionId));
+        return ResponseEntity.ok(uploadService.completeUploadSession(user, sessionId, suppressNotification));
+    }
+
+    @PostMapping("/folder-complete")
+    public ResponseEntity<java.util.Map<String, String>> completeFolderUpload(
+            @RequestBody java.util.Map<String, Object> request) {
+        User user = accessControlService.getCurrentUser();
+        String folderName = request.get("folderName") != null ? request.get("folderName").toString() : "";
+        int fileCount = 0;
+        if (request.get("fileCount") != null) {
+            try {
+                fileCount = Integer.parseInt(request.get("fileCount").toString());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        uploadService.notifyFolderUploadComplete(user, folderName, fileCount);
+        return ResponseEntity.ok(java.util.Map.of("message", "Đã tạo thông báo tải thư mục hoàn tất!"));
     }
 }

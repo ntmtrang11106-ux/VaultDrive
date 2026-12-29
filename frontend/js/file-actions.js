@@ -106,9 +106,9 @@ async function downloadItem(id, type, name) {
     typeof checkAuth === "function"
       ? checkAuth()
       : localStorage.getItem("jwt_token");
-  const baseUrl = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : "/api";
-
-  // Stream directly via browser native download manager to avoid loading up to 4GB into browser RAM
+  const baseUrl =
+    (window.API_BASE || "") +
+    (typeof API_BASE_URL !== "undefined" ? API_BASE_URL : "/api");
   if (token) {
     const endpointPath =
       type === "folder" ? `/folders/${id}/download` : `/files/${id}/download`;
@@ -1451,7 +1451,7 @@ async function openPublicFilePreview(token) {
     }
 
     // Nút tải xuống công khai
-    const publicDownloadUrl = `${baseUrl}/public/share-links/${token}/download`;
+    const publicDownloadUrl = `${window.API_BASE || ""}${baseUrl}/public/share-links/${token}/download`;
     if (downloadBtn) {
       downloadBtn.onclick = () => {
         window.location.href = publicDownloadUrl;
@@ -2834,9 +2834,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (response && response.ok) {
           closeCreateFolderModal();
-          if (typeof showToast === "function") {
-            showToast(`Đã tạo thư mục "${folderName}"`, "success");
-          }
           loadDashboardData(window.currentViewType || "home");
         } else {
           const errData = response
@@ -4194,6 +4191,28 @@ function setupDragAndDrop() {
             }
             pauseBtn.style.display = "none";
 
+            if (completedFilesCount > 0) {
+              fetch(`${baseUrl}/uploads/folder-complete`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                  folderName: group.folderName,
+                  fileCount: completedFilesCount,
+                }),
+              })
+                .then(() => {
+                  if (typeof fetchNotifications === "function") {
+                    fetchNotifications();
+                  }
+                })
+                .catch((err) => {
+                  console.warn("Không thể gửi thông báo hoàn tất thư mục:", err);
+                });
+            }
+
             if (window.uploadGlobalState) {
               window.uploadGlobalState.completedFiles++;
               if (typeof window.updateMinimizedUploadUI === "function") {
@@ -4206,9 +4225,6 @@ function setupDragAndDrop() {
             }
             if (typeof window.renderStorageInfo === "function") {
               window.renderStorageInfo();
-            }
-            if (typeof fetchNotifications === "function") {
-              fetchNotifications();
             }
           }
           resolve();
@@ -4448,7 +4464,7 @@ function setupDragAndDrop() {
       for (let completeAttempt = 1; completeAttempt <= 3; completeAttempt++) {
         try {
           const completeRes = await fetch(
-            `${baseUrl}/uploads/${sessionId}/complete`,
+            `${baseUrl}/uploads/${sessionId}/complete?suppressNotification=true`,
             {
               method: "POST",
               headers: { Authorization: `Bearer ${token}` },
