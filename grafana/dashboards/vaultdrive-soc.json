@@ -88,7 +88,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "(sum(vaultdrive_upload_success_total) / clamp_min(sum(vaultdrive_upload_total), 1)) * 100",
+                        "expr": "100 * sum(vaultdrive_upload_success_total) / (sum(vaultdrive_upload_total) > 0)",
                         "legendFormat": "Upload Success (%)",
                         "range": true
                       }
@@ -109,7 +109,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "(sum(vaultdrive_hash_pass_total) / clamp_min(sum(vaultdrive_hash_check_total), 1)) * 100",
+                        "expr": "100 * sum(vaultdrive_hash_pass_total) / (sum(vaultdrive_hash_check_total) > 0)",
                         "legendFormat": "Hash Integrity Pass (%)",
                         "range": true
                       }
@@ -477,7 +477,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "sum(rate(http_server_requests_seconds_count[1m])) or vector(1)",
+                        "expr": "sum(rate(http_server_requests_seconds_count{uri!~\"/actuator(/.*)?\"}[1m]))",
                         "legendFormat": "Request Rate (req/s)",
                         "range": true
                       }
@@ -498,7 +498,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "(histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[1m])) by (le)) * 1000) or vector(45)",
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator(/.*)?\"}[1m]))) * 1000",
                         "interval": "",
                         "legendFormat": "p95 Latency (ms)",
                         "range": true
@@ -654,8 +654,8 @@
         "kind": "Panel",
         "spec": {
           "id": 4,
-          "title": "NHẬT KÝ BẢO MẬT TƯỜNG LỬA",
-          "description": "",
+          "title": "THỐNG KÊ SỰ KIỆN TƯỜNG LỬA",
+          "description": "Mỗi dòng là một IP và một loại sự kiện. Số lần phát hiện cộng dồn toàn bộ nhật ký backend đã nạp. Thời gian, hành động và mức độ thuộc lần phát hiện gần nhất. HTTP Flood đếm số lần vượt ngưỡng được ghi nhận.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -673,7 +673,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "sum by (detected_at, ip, type, action, severity) (vaultdrive_security_events_total)",
+                        "expr": "sum by (ip, type, detected_at, action, severity) (vaultdrive_security_events_total)",
                         "format": "table",
                         "instant": true
                       }
@@ -693,6 +693,31 @@
                 },
                 {
                   "kind": "Transformation",
+                  "group": "sortBy",
+                  "spec": {
+                    "options": {
+                      "sort": [{ "field": "detected_at", "desc": false }]
+                    }
+                  }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "groupBy",
+                  "spec": {
+                    "options": {
+                      "fields": {
+                        "ip": { "operation": "groupby", "aggregations": [] },
+                        "type": { "operation": "groupby", "aggregations": [] },
+                        "detected_at": { "operation": "aggregate", "aggregations": ["lastNotNull"] },
+                        "action": { "operation": "aggregate", "aggregations": ["lastNotNull"] },
+                        "severity": { "operation": "aggregate", "aggregations": ["lastNotNull"] },
+                        "Value": { "operation": "aggregate", "aggregations": ["sum"] }
+                      }
+                    }
+                  }
+                },
+                {
+                  "kind": "Transformation",
                   "group": "organize",
                   "spec": {
                     "options": {
@@ -702,19 +727,19 @@
                         "job": true
                       },
                       "indexByName": {
-                        "detected_at": 0,
-                        "Value": 5,
-                        "action": 3,
+                        "detected_at (lastNotNull)": 0,
+                        "Value (sum)": 5,
+                        "action (lastNotNull)": 3,
                         "ip": 1,
-                        "severity": 4,
+                        "severity (lastNotNull)": 4,
                         "type": 2
                       },
                       "renameByName": {
-                        "detected_at": "THỜI GIAN",
-                        "Value": "SỐ LẦN PHÁT HIỆN",
-                        "action": "HÀNH ĐỘNG",
-                        "ip": "ĐỊA CHỈ IP TẤN CÔNG",
-                        "severity": "MỨC ĐỘ",
+                        "detected_at (lastNotNull)": "LẦN PHÁT HIỆN GẦN NHẤT",
+                        "Value (sum)": "SỐ LẦN PHÁT HIỆN",
+                        "action (lastNotNull)": "HÀNH ĐỘNG GẦN NHẤT",
+                        "ip": "ĐỊA CHỈ IP",
+                        "severity (lastNotNull)": "MỨC ĐỘ",
                         "type": "LOẠI TẤN CÔNG"
                       }
                     }
@@ -732,7 +757,7 @@
               "options": {
                 "cellHeight": "sm",
                 "showHeader": true,
-                "sortBy": []
+                "sortBy": [{"displayName": "LẦN PHÁT HIỆN GẦN NHẤT", "desc": true}]
               },
               "fieldConfig": {
                 "defaults": {

@@ -83,14 +83,14 @@ async function fetchWithAuth(endpoint, options = {}) {
   // Thực hiện HTTP request đến Backend
   const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
 
-  // Xử lý lỗi xác thực: 401 Unauthorized hoặc 403 Forbidden
-  if (response.status === 401 || response.status === 403) {
+  // 403 có thể do WAF hoặc phân quyền, vẫn giữ phiên.
+  if (response.status === 401) {
     // Token không hợp lệ hoặc hết hạn → tự động đăng xuất
     localStorage.removeItem("jwt_token");   // Xóa token cũ
     localStorage.removeItem("user_role");   // Xóa role cũ
     localStorage.removeItem("user_email");  // Xóa email cũ
     window.location.href = "login.html";    // Chuyển về trang đăng nhập
-    throw new Error(`Lỗi xác thực (401/403) từ Backend. Đã chuyển hướng về trang đăng nhập.`);
+    throw new Error("Phiên đăng nhập không hợp lệ (401). Vui lòng đăng nhập lại.");
   }
 
   return response; // Trả response cho caller xử lý tiếp

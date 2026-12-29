@@ -231,6 +231,12 @@ function initLayoutEvents() {
         try {
           window.isSearching = true;
           const res = await fetchWithAuth(`/files/search?q=${encodeURIComponent(query)}`);
+          if (res?.status === 403) {
+            const detail = await res.json().catch(() => ({}));
+            const breadcrumb = document.getElementById("breadcrumb-container");
+            if (breadcrumb) breadcrumb.textContent = detail?.error || detail?.message || "Yêu cầu tìm kiếm bị từ chối (403).";
+            return;
+          }
           if (res && res.ok) {
             const data = await res.json();
             const folders = data.folders || [];
@@ -264,7 +270,10 @@ function initLayoutEvents() {
             // Cập nhật Breadcrumb thông báo kết quả tìm kiếm
             const breadcrumbContainer = document.getElementById("breadcrumb-container");
             if (breadcrumbContainer) {
-              breadcrumbContainer.innerHTML = `<span class="current">Kết quả tìm kiếm cho: "${query}"</span>`;
+              const label = document.createElement("span");
+              label.className = "current";
+              label.textContent = `Kết quả tìm kiếm cho: "${query}"`;
+              breadcrumbContainer.replaceChildren(label);
             }
 
             // Render kết quả tìm kiếm

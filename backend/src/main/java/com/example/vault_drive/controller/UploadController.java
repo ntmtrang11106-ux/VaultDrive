@@ -1,6 +1,14 @@
 package com.example.vault_drive.controller;
 
 import com.example.vault_drive.dto.*;
+import com.example.vault_drive.config.UploadMetricsService;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import com.example.vault_drive.entity.User;
 import com.example.vault_drive.service.AccessControlService;
 import com.example.vault_drive.service.UploadService;
@@ -17,13 +25,14 @@ public class UploadController {
     private final UploadService uploadService;
     private final AccessControlService accessControlService;
 
-    public UploadController(UploadService uploadService, AccessControlService accessControlService) {
+    private final UploadMetricsService uploadMetricsService;
+
+    public UploadController(UploadService uploadService, AccessControlService accessControlService,
+                            UploadMetricsService uploadMetricsService) {
+        this.uploadMetricsService = uploadMetricsService;
         this.uploadService = uploadService;
         this.accessControlService = accessControlService;
     }
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.example.vault_drive.config.UploadMetricsService uploadMetricsService;
 
     @PostMapping("/init")
     public ResponseEntity<UploadSessionResponse> initUpload(@Valid @RequestBody UploadInitRequest request) {
@@ -35,10 +44,36 @@ public class UploadController {
     public ResponseEntity<UploadSessionResponse> uploadChunk(
             @PathVariable("sessionId") String sessionId,
             @RequestParam("chunkIndex") int chunkIndex,
-            @RequestParam("file") MultipartFile chunk) {
+            @RequestParam("file") MultipartFile chunk,
+            @RequestParam(value = "sha256", required = false) String sha256) {
         User user = accessControlService.getCurrentUser();
-        uploadMetricsService.recordChunkUpload(chunk.getSize(), true, true);
-        return ResponseEntity.ok(uploadService.uploadChunk(user, sessionId, chunkIndex, chunk));
+        boolean accepted = false;
+        try {
+            // Older clients may omit a checksum. Exclude unchecked chunks from the hash ratio.
+            if (sha256 != null) {
+                if (!sha256.matches("[0-9a-fA-F]{64}")) {
+                    throw new IllegalArgumentException("SHA-256 phải gồm 64 ký tự hex.");
+                }
+                boolean matches = matchesChecksum(chunk, sha256);
+                uploadMetricsService.recordHashCheck(matches);
+                if (!matches) throw new IllegalArgumentException("SHA-256 của phần tải lên không khớp.");
+            }
+            UploadSessionResponse result = uploadService.uploadChunk(user, sessionId, chunkIndex, chunk);
+            accepted = true;
+            return ResponseEntity.ok(result);
+        } finally {
+            uploadMetricsService.recordChunkUpload(chunk.getSize(), accepted);
+        }
+    }
+
+    private boolean matchesChecksum(MultipartFile chunk, String expected) {
+        try (InputStream input = chunk.getInputStream()) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            new DigestInputStream(input, digest).transferTo(OutputStream.nullOutputStream());
+            return MessageDigest.isEqual(digest.digest(), HexFormat.of().parseHex(expected));
+        } catch (IOException | NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Không thể kiểm tra SHA-256 của phần tải lên.", e);
+        }
     }
 
     @GetMapping("/{sessionId}/status")

@@ -48,19 +48,28 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
     private final Set<Long> syncedIds = ConcurrentHashMap.newKeySet();
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    // Regex tối ưu (Chống bắt nhầm tên file)
     private static final Pattern SQLI_PATTERN = Pattern.compile(
-            "(?i)('|\"|%27)\\s*(or|and)\\s*('|\"|%27|\\d+\\s*=\\s*\\d+)|union\\s+(all\\s+)?select\\b|;\\s*(drop|delete|update|insert)\\b|'\\s*--|xp_cmdshell"
-    );
+            "(?i)('|\"|%27)\\s*(or|and)\\s*('|\"|%27|\\d+\\s*=\\s*\\d+)|union\\s+(all\\s+)?select\\b|'\\s*--|xp_cmdshell"
+            + "|;\\s*(?:drop\\s+(?:table|view|database|index|schema)|delete\\s+from|insert\\s+into|update\\s+\\S+\\s+set)\\b");
     private static final Pattern XSS_PATTERN = Pattern.compile(
-            "(?i)<\\s*script\\b|javascript\\s*:|on(error|load|click|mouseover|submit|focus)\\s*=|<\\s*iframe\\b|<\\s*svg\\b[^>]*onload|document\\.cookie|alert\\s*\\(\\s*['\"\\d]"
-    );
+            "(?i)<\\s*script\\b|on(error|load|click|mouseover|submit|focus)\\s*=|<\\s*iframe\\b|<\\s*svg\\b[^>]*onload|document\\.cookie|alert\\s*\\(\\s*['\"\\d]"
+            + "|(?:\\b(?:href|src|action)\\s*=\\s*['\"]?\\s*javascript\\s*:|javascript\\s*:\\s*[\\w$.]+\\s*[=(\\[])");
     private static final Pattern PATH_TRAVERSAL_PATTERN = Pattern.compile(
-            "(?i)(\\.\\./|\\.\\.\\\\|/etc/passwd|c:\\\\windows|boot\\.ini)"
-    );
+            "(?i)(\\.\\./|\\.\\.\\\\|/etc/passwd|c:\\\\windows)"
+            + "|[/\\\\]boot\\.ini\\b");
+
+    private static String decode(String raw) {
+        try {
+            return URLDecoder.decode(raw, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException malformedEncoding) {
+            return raw;
+        }
+    }
 
     public SecurityMetricsFilter(MeterRegistry meterRegistry, SecurityLogRepository securityLogRepository) {
         this.meterRegistry = meterRegistry;
+        meterRegistry.gauge("vaultdrive_blocked_ips", policy,
+                state -> state.activeCount(LocalDateTime.now()));
         this.securityLogRepository = securityLogRepository;
     }
 
@@ -139,13 +148,7 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
         }
 
         String rawQuery = request.getQueryString() != null ? request.getQueryString() : "";
-        String combinedRaw = uri + "?" + rawQuery + " " + bodyPayload;
-        String decodedPayload;
-        try {
-            decodedPayload = URLDecoder.decode(combinedRaw, StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            decodedPayload = combinedRaw;
-        }
+        String decodedPayload = decode(uri + "?" + rawQuery + " " + bodyPayload);
 
         // 3. WAF: BẮT MÃ ĐỘC VÀ CHẶN REQUEST (Nhưng không khóa IP vĩnh viễn)
         if (PATH_TRAVERSAL_PATTERN.matcher(decodedPayload).find()) {

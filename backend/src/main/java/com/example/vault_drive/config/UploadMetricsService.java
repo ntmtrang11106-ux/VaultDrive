@@ -2,7 +2,6 @@ package com.example.vault_drive.config;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
-import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -27,24 +26,17 @@ public class UploadMetricsService {
                 .description("Tong so luot kiem tra ma bam SHA-256 hop le").register(registry);
     }
 
-    // Khởi tạo giá trị mồi ban đầu để tỷ lệ % khởi điểm là 100% thay vì NaN (chia cho 0)
-    @PostConstruct
-    public void initCounters() {
-        this.uploadTotal.increment(1);
-        this.uploadSuccessTotal.increment(1);
-        this.hashCheckTotal.increment(1);
-        this.hashPassTotal.increment(1);
-    }
-
-    // Gọi hàm này mỗi khi nhận 1 chunk hoặc 1 file upload
-    public void recordChunkUpload(long byteSize, boolean isUploadSuccess, boolean isHashValid) {
+    public void recordChunkUpload(long byteSize, boolean isUploadSuccess) {
         this.uploadTotal.increment();
-        this.hashCheckTotal.increment();
 
         if (isUploadSuccess) {
             this.uploadBytesTotal.increment(byteSize);
             this.uploadSuccessTotal.increment();
         }
+    }
+
+    public void recordHashCheck(boolean isHashValid) {
+        hashCheckTotal.increment();
         if (isHashValid) {
             this.hashPassTotal.increment();
         }

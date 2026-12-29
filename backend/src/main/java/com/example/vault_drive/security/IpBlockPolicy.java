@@ -14,6 +14,11 @@ final class IpBlockPolicy {
     private final Map<String, LocalDateTime> blockedUntil = new HashMap<>();
     private LocalDateTime nextCleanup = LocalDateTime.MIN;
 
+    synchronized int activeCount(LocalDateTime now) {
+        blockedUntil.values().removeIf(end -> !end.isAfter(now));
+        return blockedUntil.size();
+    }
+
     synchronized boolean blocked(String ip, LocalDateTime now) {
         if (!now.isBefore(nextCleanup)) {
             blockedUntil.values().removeIf(end -> !end.isAfter(now));

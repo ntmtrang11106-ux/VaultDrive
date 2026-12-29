@@ -2975,6 +2975,13 @@ function setupDragAndDrop() {
 
   const MAX_ALLOWED_FILE_SIZE = 4 * 1024 * 1024 * 1024; // 4GB
 
+  async function appendChunkChecksum(formData, chunk) {
+    if (!globalThis.crypto?.subtle) return;
+    const digest = await crypto.subtle.digest("SHA-256", await chunk.arrayBuffer());
+    formData.append("sha256", Array.from(new Uint8Array(digest),
+      byte => byte.toString(16).padStart(2, "0")).join(""));
+  }
+
   function getOptimalChunkSize(fileSize) {
     if (fileSize <= 50 * 1024 * 1024) {
       return 5 * 1024 * 1024; // 5MB cho tệp nhỏ
@@ -3333,7 +3340,7 @@ function setupDragAndDrop() {
       });
 
       if (!initResponse.ok) {
-        if (initResponse.status === 401 || initResponse.status === 403) {
+        if (initResponse.status === 401) {
           localStorage.removeItem("jwt_token");
           localStorage.removeItem("token");
           window.location.href = "login.html";
@@ -3391,6 +3398,7 @@ function setupDragAndDrop() {
             const formData = new FormData();
             formData.append("file", chunk, `chunk_${i}.part`);
             formData.append("chunkIndex", i);
+            await appendChunkChecksum(formData, chunk);
 
             const response = await fetch(`${baseUrl}/uploads/${sessionId}/chunk`, {
               method: "POST",
@@ -3402,7 +3410,8 @@ function setupDragAndDrop() {
               success = true;
               break;
             } else {
-              if (response.status === 401 || response.status === 403) {
+              if (response.status === 403) return false;
+              if (response.status === 401) {
                 localStorage.removeItem("jwt_token");
                 localStorage.removeItem("token");
                 window.location.href = "login.html";
@@ -3750,6 +3759,7 @@ function setupDragAndDrop() {
       const formData = new FormData();
       formData.append("file", chunk, `chunk_${chunkIndex}.part`);
       formData.append("chunkIndex", chunkIndex);
+      await appendChunkChecksum(formData, chunk);
 
       const response = await fetch(`${baseUrl}/uploads/${sessionId}/chunk`, {
         method: "POST",
@@ -3758,7 +3768,7 @@ function setupDragAndDrop() {
       });
 
       if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
+        if (response.status === 401) {
           localStorage.removeItem("jwt_token");
           localStorage.removeItem("token");
           window.location.href = "login.html";
@@ -3976,7 +3986,7 @@ function setupDragAndDrop() {
               initData = await initResponse.json();
               break;
             } else {
-              if (initResponse.status === 401 || initResponse.status === 403) {
+              if (initResponse.status === 401) {
                 localStorage.removeItem("jwt_token");
                 localStorage.removeItem("token");
                 window.location.href = "login.html";
