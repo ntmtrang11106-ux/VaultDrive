@@ -2975,13 +2975,6 @@ function setupDragAndDrop() {
 
   const MAX_ALLOWED_FILE_SIZE = 4 * 1024 * 1024 * 1024; // 4GB
 
-  async function appendChunkChecksum(formData, chunk) {
-    if (!globalThis.crypto?.subtle) return;
-    const digest = await crypto.subtle.digest("SHA-256", await chunk.arrayBuffer());
-    formData.append("sha256", Array.from(new Uint8Array(digest),
-      byte => byte.toString(16).padStart(2, "0")).join(""));
-  }
-
   function getOptimalChunkSize(fileSize) {
     if (fileSize <= 50 * 1024 * 1024) {
       return 5 * 1024 * 1024; // 5MB cho tệp nhỏ
