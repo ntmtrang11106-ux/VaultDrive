@@ -16,6 +16,9 @@ uploads/
 
 # Environment / Secrets
 .env
+/env
+/backend/hs_err_pid*.log
+/backend/replay_pid*.log
 *.env
 
 # Node / Frontend

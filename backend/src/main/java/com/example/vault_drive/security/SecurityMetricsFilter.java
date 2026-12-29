@@ -16,6 +16,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.net.URLDecoder;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import org.springframework.beans.factory.annotation.Value;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -32,6 +35,9 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
 
     private final MeterRegistry meterRegistry;
     private final SecurityLogRepository securityLogRepository;
+    private final IpBlockPolicy policy = new IpBlockPolicy();
+    @Value("${vaultdrive.trusted-proxy:}")
+    private String trustedProxy = "";
 
     // Bộ đếm DDoS (Rate Limiting)
     private final Map<String, AtomicInteger> normalRequestCounts = new ConcurrentHashMap<>();
@@ -42,19 +48,28 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
     private final Set<Long> syncedIds = ConcurrentHashMap.newKeySet();
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    // Regex tối ưu (Chống bắt nhầm tên file)
     private static final Pattern SQLI_PATTERN = Pattern.compile(
-            "(?i)('|\"|%27)\\s*(or|and)\\s*('|\"|%27|\\d+\\s*=\\s*\\d+)|union\\s+(all\\s+)?select\\b|;\\s*(drop|delete|update|insert)\\b|'\\s*--|xp_cmdshell"
-    );
+            "(?i)('|\"|%27)\\s*(or|and)\\s*('|\"|%27|\\d+\\s*=\\s*\\d+)|union\\s+(all\\s+)?select\\b|'\\s*--|xp_cmdshell"
+            + "|;\\s*(?:drop\\s+(?:table|view|database|index|schema)|delete\\s+from|insert\\s+into|update\\s+\\S+\\s+set)\\b");
     private static final Pattern XSS_PATTERN = Pattern.compile(
-            "(?i)<\\s*script\\b|javascript\\s*:|on(error|load|click|mouseover|submit|focus)\\s*=|<\\s*iframe\\b|<\\s*svg\\b[^>]*onload|document\\.cookie|alert\\s*\\(\\s*['\"\\d]"
-    );
+            "(?i)<\\s*script\\b|on(error|load|click|mouseover|submit|focus)\\s*=|<\\s*iframe\\b|<\\s*svg\\b[^>]*onload|document\\.cookie|alert\\s*\\(\\s*['\"\\d]"
+            + "|(?:\\b(?:href|src|action)\\s*=\\s*['\"]?\\s*javascript\\s*:|javascript\\s*:\\s*[\\w$.]+\\s*[=(\\[])");
     private static final Pattern PATH_TRAVERSAL_PATTERN = Pattern.compile(
-            "(?i)(\\.\\./|\\.\\.\\\\|/etc/passwd|c:\\\\windows|boot\\.ini)"
-    );
+            "(?i)(\\.\\./|\\.\\.\\\\|/etc/passwd|c:\\\\windows)"
+            + "|[/\\\\]boot\\.ini\\b");
+
+    private static String decode(String raw) {
+        try {
+            return URLDecoder.decode(raw, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException malformedEncoding) {
+            return raw;
+        }
+    }
 
     public SecurityMetricsFilter(MeterRegistry meterRegistry, SecurityLogRepository securityLogRepository) {
         this.meterRegistry = meterRegistry;
+        meterRegistry.gauge("vaultdrive_blocked_ips", policy,
+                state -> state.activeCount(LocalDateTime.now()));
         this.securityLogRepository = securityLogRepository;
     }
 
@@ -62,8 +77,10 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
     public void restoreLogsFromDatabase() {
         try {
             List<SecurityLog> logs = securityLogRepository.findAll();
+            LocalDateTime now = LocalDateTime.now();
             for (SecurityLog log : logs) {
                 if (log.getId() != null && !syncedIds.add(log.getId())) continue;
+                policy.restore(log.getIp(), log.getAction(), log.getDetectedAt(), now);
                 String tStr = log.getDetectedAt() != null ? log.getDetectedAt().format(TIME_FMT) : LocalDateTime.now().format(TIME_FMT);
                 Counter.builder("vaultdrive_security_events_total")
                         .tag("detected_at", tStr).tag("ip", log.getIp())
@@ -87,6 +104,10 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
         }
 
         String clientIp = extractClientIp(request);
+        if (policy.blocked(clientIp, LocalDateTime.now())) {
+            blockRequest(response, 403, "IP đang bị khóa tạm thời do vi phạm nhiều lần. Vui lòng thử lại sau.");
+            return;
+        }
 
         // 1. KIỂM TRA CHỐNG TẤN CÔNG DDOS
         long now = System.currentTimeMillis();
@@ -99,14 +120,14 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
         if (isHighFrequencyUploadEndpoint(uri)) {
             int uploadReqs = uploadRequestCounts.computeIfAbsent(clientIp, k -> new AtomicInteger(0)).incrementAndGet();
             if (uploadReqs > 3000) {
-                if (uploadReqs == 3001) recordSecurityEvent(clientIp, "HTTP Flood (DDoS)", "Giới hạn tốc độ", "TRUNG BÌNH");
+                if (uploadReqs == 3001) recordSecurityEvent(response, clientIp, "HTTP Flood (DDoS)", "Giới hạn tốc độ", "TRUNG BÌNH");
                 blockRequest(response, 429, "Cảnh báo: Tốc độ tải tệp vượt ngưỡng tối đa (3000 req/10s)!");
                 return;
             }
         } else {
             int normalReqs = normalRequestCounts.computeIfAbsent(clientIp, k -> new AtomicInteger(0)).incrementAndGet();
             if (normalReqs > 40) {
-                if (normalReqs == 41) recordSecurityEvent(clientIp, "HTTP Flood (DDoS)", "Giới hạn tốc độ", "TRUNG BÌNH");
+                if (normalReqs == 41) recordSecurityEvent(response, clientIp, "HTTP Flood (DDoS)", "Giới hạn tốc độ", "TRUNG BÌNH");
                 blockRequest(response, 429, "Cảnh báo: Phát hiện truy cập bất thường (HTTP Flood)!");
                 return;
             }
@@ -127,27 +148,21 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
         }
 
         String rawQuery = request.getQueryString() != null ? request.getQueryString() : "";
-        String combinedRaw = uri + "?" + rawQuery + " " + bodyPayload;
-        String decodedPayload;
-        try {
-            decodedPayload = URLDecoder.decode(combinedRaw, StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            decodedPayload = combinedRaw;
-        }
+        String decodedPayload = decode(uri + "?" + rawQuery + " " + bodyPayload);
 
         // 3. WAF: BẮT MÃ ĐỘC VÀ CHẶN REQUEST (Nhưng không khóa IP vĩnh viễn)
         if (PATH_TRAVERSAL_PATTERN.matcher(decodedPayload).find()) {
-            recordSecurityEvent(clientIp, "Path Traversal", "Chặn gói tin", "NGHIÊM TRỌNG");
+            recordSecurityEvent(response, clientIp, "Path Traversal", "Chặn gói tin", "NGHIÊM TRỌNG");
             blockRequest(response, HttpServletResponse.SC_FORBIDDEN, "Cảnh báo SOC: Phát hiện truy cập tệp tin trái phép (Path Traversal)!");
             return;
         }
         if (SQLI_PATTERN.matcher(decodedPayload).find()) {
-            recordSecurityEvent(clientIp, "SQLi", "Chặn bởi tường lửa", "CAO");
+            recordSecurityEvent(response, clientIp, "SQLi", "Chặn bởi tường lửa", "CAO");
             blockRequest(response, HttpServletResponse.SC_FORBIDDEN, "Cảnh báo SOC: Phát hiện mã độc SQL Injection!");
             return;
         }
         if (XSS_PATTERN.matcher(decodedPayload).find()) {
-            recordSecurityEvent(clientIp, "XSS", "Chặn bởi tường lửa", "CAO");
+            recordSecurityEvent(response, clientIp, "XSS", "Chặn bởi tường lửa", "CAO");
             blockRequest(response, HttpServletResponse.SC_FORBIDDEN, "Cảnh báo SOC: Phát hiện mã độc XSS!");
             return;
         }
@@ -159,8 +174,12 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
         return uri.startsWith("/api/uploads") || uri.startsWith("/api/files/upload") || uri.startsWith("/api/folders") || uri.contains("/chunk");
     }
 
-    private void recordSecurityEvent(String ip, String type, String action, String severity) {
+    private void recordSecurityEvent(HttpServletResponse response, String ip, String type, String action, String severity) {
         LocalDateTime now = LocalDateTime.now();
+        action = policy.record(ip, type, action, now);
+        if (IpBlockPolicy.LOCK_ACTION.equals(action)) {
+            response.setHeader("X-VaultDrive-Lock", "1");
+        }
         try {
             SecurityLog log = new SecurityLog(ip, type, action, severity);
             log.setDetectedAt(now);
@@ -183,10 +202,16 @@ public class SecurityMetricsFilter extends OncePerRequestFilter {
     }
 
     private String extractClientIp(HttpServletRequest request) {
-        String xff = request.getHeader("X-Forwarded-For");
-        if (xff != null && !xff.isBlank()) return xff.split(",")[0].trim();
+        String peer = request.getRemoteAddr();
         String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) return realIp.trim();
-        return request.getRemoteAddr();
+        if (trustedProxy.isBlank() || realIp == null || realIp.isBlank()) return peer;
+        try {
+            for (InetAddress proxy : InetAddress.getAllByName(trustedProxy)) {
+                if (proxy.getHostAddress().equals(peer)) return realIp.trim();
+            }
+        } catch (UnknownHostException ignored) {
+            // Never trust forwarded headers when the configured proxy cannot be resolved.
+        }
+        return peer;
     }
 }

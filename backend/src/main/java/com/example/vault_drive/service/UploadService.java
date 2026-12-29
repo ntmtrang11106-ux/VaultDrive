@@ -425,7 +425,9 @@ public class UploadService {
             String storedPath = destFile.toString().replace('\\', '/');
 
             // 8. TRANSACTION SIÊU NGẮN: Lưu FileItem, cộng dồn Quota và cập nhật UploadSession
-            FileItem savedFile = transactionTemplate.execute(status -> {
+            FileItemResponse response = transactionTemplate.execute(status -> {
+                UploadSession currentSession = uploadSessionRepository.findByIdAndIsDeletedFalse(sessionId)
+                        .orElseThrow(() -> new IllegalStateException("Phiên tải lên không còn tồn tại"));
                 UserStorage storage = userStorageRepository.findByUser(session.getUser())
                         .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin bộ nhớ người dùng!"));
                 storage.setUsedBytes(storage.getUsedBytes() + session.getTotalSizeBytes());
@@ -436,12 +438,10 @@ public class UploadService {
                         finalFileType,
                         session.getTotalSizeBytes(),
                         storedPath,
-                        session.getTargetFolder(),
-                        session.getUser());
+                        currentSession.getTargetFolder(),
+                        currentSession.getUser());
                 FileItem saved = fileItemRepository.save(fileItem);
 
-                UploadSession currentSession = uploadSessionRepository.findByIdAndIsDeletedFalse(sessionId)
-                        .orElse(session);
                 currentSession.setUploadedChunkIndices(formatIndices(uploadedSet));
                 currentSession.setUploadedChunksCount(session.getTotalChunks());
                 currentSession.setStatus(UploadSession.Status.COMPLETED);
@@ -457,13 +457,13 @@ public class UploadService {
                     notificationRepository.save(notification);
                 }
 
-                return saved;
+                return new FileItemResponse(saved, false, "OWNER");
             });
 
             log.info("Ghép file hoàn tất thành công: session={}, fileName='{}', size={} bytes",
                     sessionId, session.getFileName(), session.getTotalSizeBytes());
 
-            return new FileItemResponse(savedFile, false, "OWNER");
+            return response;
         } finally {
             // Đảm bảo luôn dọn sạch lock bộ nhớ cho sessionId tránh rò rỉ RAM
             sessionLocks.remove(sessionId);

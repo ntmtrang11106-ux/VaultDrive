@@ -5,7 +5,6 @@
 //   - Xử lý điều hướng tab, chuyển view Grid/List
 //   - Lấy thông tin bộ nhớ, thông tin user từ backend/localStorage
 
-
 // ================================================================
 // CẤU HÌNH API
 // ================================================================
@@ -13,7 +12,6 @@
 // Đường dẫn gốc của Backend API.
 // Mọi endpoint đều nối thêm vào: API_BASE_URL + "/files", "/folders", v.v.
 const API_BASE_URL = "/api";
-
 
 // ================================================================
 // XÁC THỰC (AUTHENTICATION)
@@ -30,7 +28,9 @@ function checkAuth() {
   const token = localStorage.getItem("jwt_token"); // Đọc token đã lưu
   if (!token) {
     const urlParams = new URLSearchParams(window.location.search);
-    const hasPublicToken = !!(urlParams.get("token") || urlParams.get("shareToken"));
+    const hasPublicToken = !!(
+      urlParams.get("token") || urlParams.get("shareToken")
+    );
 
     // Chỉ link công khai có token chia sẻ mới cho phép xem tự do mà không cần đăng nhập
     if (hasPublicToken) {
@@ -47,7 +47,6 @@ function checkAuth() {
 
 // Gọi ngay khi file được tải → bảo vệ trang dashboard
 checkAuth();
-
 
 // ================================================================
 // HỆ THỐNG THÔNG BÁO TOAST & CẢNH BÁO AN NINH (TOAST NOTIFICATIONS)
@@ -78,7 +77,8 @@ function showToast(message, type = "info", title = "") {
   }
 
   const displayTitle = title || defaultTitle;
-  const duration = (type === "warning" || type === "error" || type === "danger") ? 5000 : 4500;
+  const duration =
+    type === "warning" || type === "error" || type === "danger" ? 5000 : 4500;
 
   toast.innerHTML = `
     <div class="vaultdrive-toast-icon-wrap">
@@ -118,7 +118,6 @@ function showToast(message, type = "info", title = "") {
 }
 window.showToast = showToast;
 
-
 // ================================================================
 // HÀM GỌI API CÓ XÁC THỰC (fetchWithAuth)
 // ================================================================
@@ -134,10 +133,12 @@ window.showToast = showToast;
  */
 async function fetchWithAuth(endpoint, options = {}) {
   const token = checkAuth(); // Lấy token (đồng thời check auth)
-  if (!token) return;        // Nếu không có token → checkAuth đã redirect, dừng hàm
+  if (!token) return; // Nếu không có token → checkAuth đã redirect, dừng hàm
 
   // Tạo Headers object để thêm/đọc header một cách linh hoạt
-  const headers = options.headers ? new Headers(options.headers) : new Headers();
+  const headers = options.headers
+    ? new Headers(options.headers)
+    : new Headers();
 
   // Tránh đè Content-Type nếu đang gửi FormData (trình duyệt tự thêm boundary)
   // Nếu gửi JSON → tự thêm Content-Type: application/json
@@ -151,7 +152,7 @@ async function fetchWithAuth(endpoint, options = {}) {
   // Ghép options gốc với headers mới (spread operator)
   const config = {
     ...options, // Giữ nguyên method, body, ... từ options gốc
-    headers: headers // Ghi đè headers bằng headers đã bổ sung
+    headers: headers, // Ghi đè headers bằng headers đã bổ sung
   };
 
   // Thực hiện HTTP request đến Backend
@@ -159,10 +160,14 @@ async function fetchWithAuth(endpoint, options = {}) {
 
   // Xử lý lỗi xác thực: 401 Unauthorized (token hết hạn hoặc không hợp lệ)
   if (response.status === 401) {
-    localStorage.removeItem("jwt_token");   // Xóa token cũ
-    localStorage.removeItem("user_role");   // Xóa role cũ
-    localStorage.removeItem("user_email");  // Xóa email cũ
-    showToast("Phiên đăng nhập đã hết hạn. Đang chuyển về trang đăng nhập...", "error", "Hết phiên đăng nhập");
+    localStorage.removeItem("jwt_token"); // Xóa token cũ
+    localStorage.removeItem("user_role"); // Xóa role cũ
+    localStorage.removeItem("user_email"); // Xóa email cũ
+    showToast(
+      "Phiên đăng nhập đã hết hạn. Đang chuyển về trang đăng nhập...",
+      "error",
+      "Hết phiên đăng nhập",
+    );
     setTimeout(() => {
       window.location.href = "login.html";
     }, 1200);
@@ -175,14 +180,17 @@ async function fetchWithAuth(endpoint, options = {}) {
     // Không hiển thị toast popup góc dưới bên phải cho lỗi 403 (bị từ chối / chưa cấp quyền)
     // để tránh làm phiền người dùng và đã có màn hình / thông báo tương ứng xử lý
     if (response.status === 429) {
-      showToast("Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!", "warning", "Cảnh báo bảo mật");
+      showToast(
+        "Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!",
+        "warning",
+        "Cảnh báo bảo mật",
+      );
     }
     return response;
   }
 
   return response; // Trả response cho caller xử lý tiếp
 }
-
 
 // ================================================================
 // ĐIỀU HƯỚNG TAB (Tab Navigation)
@@ -198,32 +206,31 @@ async function fetchWithAuth(endpoint, options = {}) {
  */
 function setupTabNavigation() {
   // Lấy tất cả các .nav-item trong menu (Tệp của tôi, Được chia sẻ, Thùng rác, Cài đặt)
-  const navItems = document.querySelectorAll('#main-nav-menu .nav-item');
-  const breadcrumbContainer = document.getElementById('breadcrumb-container');
+  const navItems = document.querySelectorAll("#main-nav-menu .nav-item");
+  const breadcrumbContainer = document.getElementById("breadcrumb-container");
 
-  navItems.forEach(item => {
-    item.addEventListener('click', async () => {
-
+  navItems.forEach((item) => {
+    item.addEventListener("click", async () => {
       // --- Bước 1: Reset trạng thái TẤT CẢ tab về không active ---
-      navItems.forEach(nav => {
-        nav.classList.remove('active'); // Bỏ màu xanh
+      navItems.forEach((nav) => {
+        nav.classList.remove("active"); // Bỏ màu xanh
 
         // Đổi icon từ ph-fill (đặc) → ph (nét mảnh) cho tab không active
-        const icon = nav.querySelector('i');
-        if (icon && icon.classList.contains('ph-fill')) {
-          icon.classList.remove('ph-fill');
-          icon.classList.add('ph');
+        const icon = nav.querySelector("i");
+        if (icon && icon.classList.contains("ph-fill")) {
+          icon.classList.remove("ph-fill");
+          icon.classList.add("ph");
         }
       });
 
       // --- Bước 2: Active tab vừa được click ---
-      item.classList.add('active');
+      item.classList.add("active");
 
       // Đổi icon từ ph (nét mảnh) → ph-fill (đặc) cho tab active
-      const icon = item.querySelector('i');
-      if (icon && icon.classList.contains('ph')) {
-        icon.classList.remove('ph');
-        icon.classList.add('ph-fill');
+      const icon = item.querySelector("i");
+      if (icon && icon.classList.contains("ph")) {
+        icon.classList.remove("ph");
+        icon.classList.add("ph-fill");
       }
 
       // --- Bước 3: Lấy loại view từ data-view attribute ---
@@ -231,7 +238,9 @@ function setupTabNavigation() {
       const viewType = item.dataset.view; // 'home' | 'shared' | 'trash' | 'settings'
 
       // Reset ô tìm kiếm nếu đang search
-      const searchInput = document.getElementById("searchInput") || document.querySelector(".search-bar input");
+      const searchInput =
+        document.getElementById("searchInput") ||
+        document.querySelector(".search-bar input");
       if (searchInput) {
         searchInput.value = "";
         searchInput.blur();
@@ -243,10 +252,16 @@ function setupTabNavigation() {
       window.currentFolderId = null; // Không còn đang ở trong thư mục nào
 
       // Xác định tiêu đề breadcrumb cho từng tab
-      const rootTitle = viewType === 'shared' ? 'Được chia sẻ' :
-        viewType === 'trash' ? 'Thùng rác' :
-          viewType === 'settings' ? 'Cài đặt' :
-            viewType === 'recent' ? 'Gần đây' : 'Tệp của tôi';
+      const rootTitle =
+        viewType === "shared"
+          ? "Được chia sẻ"
+          : viewType === "trash"
+            ? "Thùng rác"
+            : viewType === "settings"
+              ? "Cài đặt"
+              : viewType === "recent"
+                ? "Gần đây"
+                : "Tệp của tôi";
 
       // Reset lịch sử điều hướng thư mục về gốc
       window.folderPathTrail = [{ id: null, name: rootTitle }];
@@ -255,7 +270,7 @@ function setupTabNavigation() {
       document.title = `${rootTitle} - VaultDrive`;
 
       // --- Bước 4: Cập nhật Breadcrumb UI ---
-      if (typeof updateBreadcrumbUI === 'function') {
+      if (typeof updateBreadcrumbUI === "function") {
         updateBreadcrumbUI(); // Nếu hàm này đã được định nghĩa (trong file-actions.js)
       } else if (breadcrumbContainer) {
         // Fallback: gán trực tiếp nếu hàm updateBreadcrumbUI chưa sẵn sàng
@@ -263,7 +278,7 @@ function setupTabNavigation() {
       }
 
       // --- Bước 5: Tải file HTML giao diện (Lazy loading) nếu cần ---
-      if (viewType === 'trash') {
+      if (viewType === "trash") {
         const container = document.getElementById("trash-view-container");
         if (container && container.innerHTML.trim() === "") {
           try {
@@ -275,7 +290,7 @@ function setupTabNavigation() {
             console.error("Failed to load trash view:", e);
           }
         }
-      } else if (viewType === 'settings') {
+      } else if (viewType === "settings") {
         const container = document.getElementById("settings-view-container");
         if (container && container.innerHTML.trim() === "") {
           try {
@@ -295,7 +310,6 @@ function setupTabNavigation() {
   });
 }
 
-
 // ================================================================
 // CHUYỂN ĐỔI GIAO DIỆN GRID / LIST (View Toggle)
 // ================================================================
@@ -307,74 +321,95 @@ function setupTabNavigation() {
  */
 function setupViewToggle() {
   // Tìm nút Grid View (chứa icon ph-squares-four) và lấy phần tử cha (button)
-  const gridBtn = document.querySelector('.view-btn i.ph-squares-four')?.parentElement;
+  const gridBtn = document.querySelector(
+    ".view-btn i.ph-squares-four",
+  )?.parentElement;
   // Tìm nút List View
-  const listBtn = document.querySelector('.view-btn i.ph-list')?.parentElement;
-  const contentScroll = document.querySelector('.content-scroll');
+  const listBtn = document.querySelector(".view-btn i.ph-list")?.parentElement;
+  const contentScroll = document.querySelector(".content-scroll");
 
   if (gridBtn) {
-    gridBtn.addEventListener('click', () => {
-      gridBtn.classList.add('active');    // Highlight nút Grid
-      if (listBtn) listBtn.classList.remove('active'); // Bỏ highlight nút List
+    gridBtn.addEventListener("click", () => {
+      gridBtn.classList.add("active"); // Highlight nút Grid
+      if (listBtn) listBtn.classList.remove("active"); // Bỏ highlight nút List
 
       // Xóa class .list-view → CSS sẽ hiển thị dạng lưới
-      if (contentScroll) contentScroll.classList.remove('list-view');
-      const gridFiles = document.querySelector('.grid-files');
-      if (gridFiles) gridFiles.classList.remove('list-view');
+      if (contentScroll) contentScroll.classList.remove("list-view");
+      const gridFiles = document.querySelector(".grid-files");
+      if (gridFiles) gridFiles.classList.remove("list-view");
 
-      if (window.currentViewType === 'trash' || window.currentViewType === 'settings') {
-        if (gridFiles) gridFiles.style.setProperty('display', 'none', 'important');
-        const gridFolders = document.querySelector('.grid-folders');
-        if (gridFolders) gridFolders.style.setProperty('display', 'none', 'important');
+      if (
+        window.currentViewType === "trash" ||
+        window.currentViewType === "settings"
+      ) {
+        if (gridFiles)
+          gridFiles.style.setProperty("display", "none", "important");
+        const gridFolders = document.querySelector(".grid-folders");
+        if (gridFolders)
+          gridFolders.style.setProperty("display", "none", "important");
       }
 
       // Cập nhật tên tệp tin dạng Grid View (cắt thông minh bảo toàn đuôi file)
-      document.querySelectorAll('.file-name').forEach((nameEl) => {
+      document.querySelectorAll(".file-name").forEach((nameEl) => {
         const fullName = nameEl.dataset.fullName || nameEl.title;
-        if (fullName && typeof window.formatMiddleTruncate === 'function') {
+        if (fullName && typeof window.formatMiddleTruncate === "function") {
           nameEl.textContent = window.formatMiddleTruncate(fullName, 26);
         }
       });
 
       // Nếu đang ở gốc tab "Được chia sẻ" và KHÔNG trong trạng thái tìm kiếm → render lại theo format Grid
-      if (!window.isSearching && !window.currentFolderId && window.currentViewType === 'shared' && typeof renderSharedView === 'function') {
+      if (
+        !window.isSearching &&
+        !window.currentFolderId &&
+        window.currentViewType === "shared" &&
+        typeof renderSharedView === "function"
+      ) {
         renderSharedView();
       }
     });
   }
 
   if (listBtn) {
-    listBtn.addEventListener('click', () => {
-      listBtn.classList.add('active');
-      if (gridBtn) gridBtn.classList.remove('active');
+    listBtn.addEventListener("click", () => {
+      listBtn.classList.add("active");
+      if (gridBtn) gridBtn.classList.remove("active");
 
       // Thêm class .list-view → CSS sẽ hiển thị dạng bảng
-      if (contentScroll) contentScroll.classList.add('list-view');
-      const gridFiles = document.querySelector('.grid-files');
-      if (gridFiles) gridFiles.classList.add('list-view');
+      if (contentScroll) contentScroll.classList.add("list-view");
+      const gridFiles = document.querySelector(".grid-files");
+      if (gridFiles) gridFiles.classList.add("list-view");
 
-      if (window.currentViewType === 'trash' || window.currentViewType === 'settings') {
-        if (gridFiles) gridFiles.style.setProperty('display', 'none', 'important');
-        const gridFolders = document.querySelector('.grid-folders');
-        if (gridFolders) gridFolders.style.setProperty('display', 'none', 'important');
+      if (
+        window.currentViewType === "trash" ||
+        window.currentViewType === "settings"
+      ) {
+        if (gridFiles)
+          gridFiles.style.setProperty("display", "none", "important");
+        const gridFolders = document.querySelector(".grid-folders");
+        if (gridFolders)
+          gridFolders.style.setProperty("display", "none", "important");
       }
 
       // Cập nhật tên tệp tin dạng List View (chiều ngang rộng hơn nên cho phép hiển thị dài hơn)
-      document.querySelectorAll('.file-name').forEach((nameEl) => {
+      document.querySelectorAll(".file-name").forEach((nameEl) => {
         const fullName = nameEl.dataset.fullName || nameEl.title;
-        if (fullName && typeof window.formatMiddleTruncate === 'function') {
+        if (fullName && typeof window.formatMiddleTruncate === "function") {
           nameEl.textContent = window.formatMiddleTruncate(fullName, 65);
         }
       });
 
       // Nếu đang ở gốc tab "Được chia sẻ" và KHÔNG trong trạng thái tìm kiếm → render lại theo format List
-      if (!window.isSearching && !window.currentFolderId && window.currentViewType === 'shared' && typeof renderSharedView === 'function') {
+      if (
+        !window.isSearching &&
+        !window.currentFolderId &&
+        window.currentViewType === "shared" &&
+        typeof renderSharedView === "function"
+      ) {
         renderSharedView();
       }
     });
   }
 }
-
 
 // ================================================================
 // HÀM KHỞI TẠO DASHBOARD (entry point)
@@ -395,14 +430,19 @@ function setupViewToggle() {
  */
 window.initDashboardUI = function () {
   const urlParams = new URLSearchParams(window.location.search);
-  const isPreviewOnly = !!(urlParams.get("token") || urlParams.get("shareToken") || urlParams.get("fileId") || urlParams.get("previewFileId")) ||
-    document.documentElement.classList.contains("preview-only-mode");
+  const isPreviewOnly =
+    !!(
+      urlParams.get("token") ||
+      urlParams.get("shareToken") ||
+      urlParams.get("fileId") ||
+      urlParams.get("previewFileId")
+    ) || document.documentElement.classList.contains("preview-only-mode");
   if (isPreviewOnly) {
     return;
   }
 
   setupTabNavigation(); // 1a. Gắn sự kiện cho các tab
-  setupViewToggle();    // 1b. Gắn sự kiện cho nút Grid/List
+  setupViewToggle(); // 1b. Gắn sự kiện cho nút Grid/List
 
   // 2. Setup Upload Modal (nếu hàm setupUploadModal đã được định nghĩa bởi file-actions.js)
   if (typeof setupUploadModal === "function") setupUploadModal();
@@ -411,7 +451,7 @@ window.initDashboardUI = function () {
   if (typeof setupDragAndDrop === "function") setupDragAndDrop();
 
   // 3. Load dữ liệu view 'home' (Tệp của tôi) ngay khi vào trang
-  if (typeof loadDashboardData === "function") loadDashboardData('home');
+  if (typeof loadDashboardData === "function") loadDashboardData("home");
 
   // 4. (Đã chuyển logic storage sang layout.js)
 
@@ -425,25 +465,23 @@ window.initDashboardUI = function () {
   if (typeof window.renderUserInfo === "function") window.renderUserInfo();
 };
 
-
-
-
-
 // ================================================================
 // KHỞI CHẠY KHI DOM SẴN SÀNG
 // ================================================================
 
 // DOMContentLoaded: Chạy sau khi HTML được parse xong (nhưng TRƯỚC khi ảnh, CSS tải xong)
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener("DOMContentLoaded", () => {
   // Chỉ gọi initDashboardUI trực tiếp nếu KHÔNG có layout động
   // (Khi có layout.js, layout.js sẽ tự gọi initDashboardUI sau khi chèn layout xong)
-  if (!document.getElementById('sidebar-container') && !document.getElementById('header-container')) {
+  if (
+    !document.getElementById("sidebar-container") &&
+    !document.getElementById("header-container")
+  ) {
     // Sidebar & Header đã có sẵn trong HTML (không cần tải động) → khởi tạo ngay
     window.initDashboardUI();
   }
   // Nếu CÓ sidebar-container → layout.js đang xử lý, không cần gọi ở đây
 });
-
 
 // ================================================================
 // TIỆN ÍCH FORMAT DỮ LIỆU
@@ -458,7 +496,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.formatSizeGlobal = function (bytes) {
   if (!bytes) return "0 B"; // Trả về "0 B" nếu bytes là null/undefined/0
 
-  const k = 1024;                               // 1 KB = 1024 B
+  const k = 1024; // 1 KB = 1024 B
   const sizes = ["B", "KB", "MB", "GB", "TB"]; // Mảng đơn vị
 
   // Tính bậc (i): log base 1024 của bytes → xác định đơn vị phù hợp
@@ -467,4 +505,4 @@ window.formatSizeGlobal = function (bytes) {
 
   // Chia bytes cho 1024^i và làm tròn 1 chữ số thập phân
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
-}
+};

@@ -342,6 +342,9 @@ public class BackendFeaturesIntegrationTest {
 
     @Test
     void test7_UserProfileAndChangePassword() {
+        // This scenario starts with a verified account eligible to log in.
+        user1.setIsEmailVerified(true);
+        userRepository.save(user1);
         authenticateAs(user1);
 
         UserProfileResponse profile = userService.getUserProfile(user1);

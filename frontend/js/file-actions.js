@@ -465,11 +465,14 @@ function renderRequestAccessScreen(targetId, targetType = "file") {
   }
   screen.style.display = "flex";
 
-  const token = localStorage.getItem("jwt_token") || localStorage.getItem("token");
+  const token =
+    localStorage.getItem("jwt_token") || localStorage.getItem("token");
   let userEmail = localStorage.getItem("user_email") || "";
   if (!userEmail) {
     try {
-      const profile = JSON.parse(localStorage.getItem("mock_user_profile") || "{}");
+      const profile = JSON.parse(
+        localStorage.getItem("mock_user_profile") || "{}",
+      );
       userEmail = profile.email || "";
     } catch (_) {}
   }
@@ -557,33 +560,40 @@ function renderRequestAccessScreen(targetId, targetType = "file") {
   if (submitBtn) {
     submitBtn.addEventListener("click", async () => {
       if (!isLoggedIn) {
-        alert("Bạn cần đăng nhập tài khoản trước để gửi yêu cầu quyền truy cập đến chủ sở hữu!");
+        alert(
+          "Bạn cần đăng nhập tài khoản trước để gửi yêu cầu quyền truy cập đến chủ sở hữu!",
+        );
         window.location.href = `login.html?redirect=${encodeURIComponent(window.location.search)}`;
         return;
       }
 
-      const roleInput = screen.querySelector('input[name="accessRequestRole"]:checked');
+      const roleInput = screen.querySelector(
+        'input[name="accessRequestRole"]:checked',
+      );
       const selectedRole = roleInput ? roleInput.value : "VIEWER";
       const messageInput = document.getElementById("requestAccessMessage");
       const message = messageInput ? messageInput.value.trim() : "";
 
       submitBtn.disabled = true;
-      submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Đang gửi yêu cầu...';
+      submitBtn.innerHTML =
+        '<i class="ph ph-spinner ph-spin"></i> Đang gửi yêu cầu...';
 
       try {
-        const body = targetType === "folder"
-          ? { folderId: Number(targetId), permission: selectedRole, message }
-          : { fileId: Number(targetId), permission: selectedRole, message };
+        const body =
+          targetType === "folder"
+            ? { folderId: Number(targetId), permission: selectedRole, message }
+            : { fileId: Number(targetId), permission: selectedRole, message };
 
         const res = await fetchWithAuth("/shares/request-access", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body)
+          body: JSON.stringify(body),
         });
 
         if (res && res.ok) {
           submitBtn.disabled = true;
-          submitBtn.innerHTML = '<i class="ph-bold ph-check"></i> Đã gửi yêu cầu';
+          submitBtn.innerHTML =
+            '<i class="ph-bold ph-check"></i> Đã gửi yêu cầu';
           const alertBox = document.getElementById("requestAccessAlert");
           if (alertBox) {
             alertBox.innerHTML = `
@@ -600,7 +610,8 @@ function renderRequestAccessScreen(targetId, targetType = "file") {
             if (err && err.message) errText = err.message;
           } catch (_) {}
           if (res && res.status === 404) {
-            errText = "Máy chủ chưa nạp API mới (Vui lòng khởi động lại / Restart Backend Spring Boot).";
+            errText =
+              "Máy chủ chưa nạp API mới (Vui lòng khởi động lại / Restart Backend Spring Boot).";
           }
           const alertBox = document.getElementById("requestAccessAlert");
           if (alertBox) {
@@ -952,17 +963,25 @@ async function openFilePreview(fileId, fileData = null) {
   // Nếu chưa có file data (truy cập direct link ?fileId=...), tải thông tin file từ API
   if (!file) {
     try {
-      const baseUrl = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : "/api";
-      const token = localStorage.getItem("jwt_token") || localStorage.getItem("token");
-      const authHeaders = { ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+      const baseUrl =
+        typeof API_BASE_URL !== "undefined" ? API_BASE_URL : "/api";
+      const token =
+        localStorage.getItem("jwt_token") || localStorage.getItem("token");
+      const authHeaders = {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
 
       // 1. Thử lấy trực tiếp từ API /files/{id}
-      let metaRes = await fetch(`${baseUrl}/files/${fileId}`, { headers: authHeaders });
+      let metaRes = await fetch(`${baseUrl}/files/${fileId}`, {
+        headers: authHeaders,
+      });
       if (metaRes && metaRes.ok) {
         file = await metaRes.json();
       } else {
         // 2. Fallback: Lấy danh sách tệp từ /folders/root (luôn có sẵn trên server)
-        const rootRes = await fetch(`${baseUrl}/folders/root`, { headers: authHeaders });
+        const rootRes = await fetch(`${baseUrl}/folders/root`, {
+          headers: authHeaders,
+        });
         if (rootRes && rootRes.ok) {
           const rootData = await rootRes.json();
           if (rootData && rootData.files) {
@@ -972,11 +991,16 @@ async function openFilePreview(fileId, fileData = null) {
           if (!file && rootData && rootData.subfolders) {
             for (const sub of rootData.subfolders) {
               try {
-                const subRes = await fetch(`${baseUrl}/folders/${sub.id || sub.folderId}/contents`, { headers: authHeaders });
+                const subRes = await fetch(
+                  `${baseUrl}/folders/${sub.id || sub.folderId}/contents`,
+                  { headers: authHeaders },
+                );
                 if (subRes && subRes.ok) {
                   const subData = await subRes.json();
                   if (subData && subData.files) {
-                    file = subData.files.find((f) => (f.fileId || f.id) == fileId);
+                    file = subData.files.find(
+                      (f) => (f.fileId || f.id) == fileId,
+                    );
                     if (file) break;
                   }
                 }
@@ -986,7 +1010,9 @@ async function openFilePreview(fileId, fileData = null) {
         }
         // 3. Fallback: Lấy từ mục chia sẻ với tôi /shares/shared-with-me
         if (!file) {
-          const sharedRes = await fetch(`${baseUrl}/shares/shared-with-me`, { headers: authHeaders });
+          const sharedRes = await fetch(`${baseUrl}/shares/shared-with-me`, {
+            headers: authHeaders,
+          });
           if (sharedRes && sharedRes.ok) {
             const sharedList = await sharedRes.json();
             if (Array.isArray(sharedList)) {
@@ -1039,7 +1065,9 @@ async function openFilePreview(fileId, fileData = null) {
 
   const displaySize = fileSizeVal ? formatSize(fileSizeVal) : "";
   const dateText = file
-    ? formatShortDate(file.updatedAt || file.createdAt || file.date || file.modifiedDate)
+    ? formatShortDate(
+        file.updatedAt || file.createdAt || file.date || file.modifiedDate,
+      )
     : "";
   let { ext, iconClass, colorClass } = getFileCategoryAndIcon(fileName);
 
@@ -1195,8 +1223,16 @@ async function openFilePreview(fileId, fileData = null) {
           return;
         }
         let errJson = null;
-        try { errJson = await response.json(); } catch (_) {}
-        if (errJson && errJson.message && (errJson.message.toLowerCase().includes("quyền") || errJson.message.toLowerCase().includes("permission") || errJson.message.toLowerCase().includes("access"))) {
+        try {
+          errJson = await response.json();
+        } catch (_) {}
+        if (
+          errJson &&
+          errJson.message &&
+          (errJson.message.toLowerCase().includes("quyền") ||
+            errJson.message.toLowerCase().includes("permission") ||
+            errJson.message.toLowerCase().includes("access"))
+        ) {
           renderRequestAccessScreen(fileId, "file");
           return;
         }
@@ -1214,7 +1250,11 @@ async function openFilePreview(fileId, fileData = null) {
       const asciiMatch = disposition.match(/filename="?([^";]+)"?/i);
       let serverFileName = null;
       if (rawHeaderName) {
-        try { serverFileName = decodeURIComponent(rawHeaderName); } catch (_) { serverFileName = rawHeaderName; }
+        try {
+          serverFileName = decodeURIComponent(rawHeaderName);
+        } catch (_) {
+          serverFileName = rawHeaderName;
+        }
       } else if (utf8Match && utf8Match[1]) {
         serverFileName = decodeURIComponent(utf8Match[1]);
       } else if (asciiMatch && asciiMatch[1]) {
@@ -1225,7 +1265,10 @@ async function openFilePreview(fileId, fileData = null) {
         fileName = serverFileName;
       }
 
-      if (rawHeaderSize && (fileSizeVal === null || fileSizeVal === undefined)) {
+      if (
+        rawHeaderSize &&
+        (fileSizeVal === null || fileSizeVal === undefined)
+      ) {
         fileSizeVal = parseInt(rawHeaderSize, 10);
       }
 
@@ -1244,7 +1287,8 @@ async function openFilePreview(fileId, fileData = null) {
         fileIconInner.className = `ph-fill ${iconInfo.iconClass}`;
       document.title = `${fileName} - VaultDrive`;
 
-      const activeDate = dateText || (rawHeaderDate ? formatShortDate(rawHeaderDate) : "");
+      const activeDate =
+        dateText || (rawHeaderDate ? formatShortDate(rawHeaderDate) : "");
       if (fileMetaEl) {
         fileMetaEl.textContent = buildMetaString(
           fileSizeVal ? formatSize(fileSizeVal) : "",
@@ -1258,9 +1302,18 @@ async function openFilePreview(fileId, fileData = null) {
       currentPreviewBlobUrl = objectUrl;
     }
 
-    const effectiveDate = dateText || (file && (file.updatedAt || file.createdAt) ? formatShortDate(file.updatedAt || file.createdAt) : "");
+    const effectiveDate =
+      dateText ||
+      (file && (file.updatedAt || file.createdAt)
+        ? formatShortDate(file.updatedAt || file.createdAt)
+        : "");
     if (fileMetaEl) {
-      const activeSize = fileSizeVal !== null && fileSizeVal !== undefined ? fileSizeVal : (blob ? blob.size : null);
+      const activeSize =
+        fileSizeVal !== null && fileSizeVal !== undefined
+          ? fileSizeVal
+          : blob
+            ? blob.size
+            : null;
       fileMetaEl.textContent = buildMetaString(
         activeSize ? formatSize(activeSize) : "",
         effectiveDate,
@@ -1311,7 +1364,13 @@ async function openFilePreview(fileId, fileData = null) {
     }
   } catch (err) {
     console.error("Lỗi khi mở bản xem trước:", err);
-    if (err && err.message && (err.message.includes("403") || err.message.includes("401") || err.message.toLowerCase().includes("quyền"))) {
+    if (
+      err &&
+      err.message &&
+      (err.message.includes("403") ||
+        err.message.includes("401") ||
+        err.message.toLowerCase().includes("quyền"))
+    ) {
       renderRequestAccessScreen(fileId, "file");
       return;
     }
@@ -4209,7 +4268,10 @@ function setupDragAndDrop() {
                   }
                 })
                 .catch((err) => {
-                  console.warn("Không thể gửi thông báo hoàn tất thư mục:", err);
+                  console.warn(
+                    "Không thể gửi thông báo hoàn tất thư mục:",
+                    err,
+                  );
                 });
             }
 
@@ -4320,17 +4382,25 @@ function setupDragAndDrop() {
 
       if (!initResponse.ok) {
         if (initResponse.status === 401) {
-          if (typeof showToast === "function") showToast("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!", "error");
+          if (typeof showToast === "function")
+            showToast(
+              "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!",
+              "error",
+            );
           localStorage.removeItem("jwt_token");
           localStorage.removeItem("token");
-          setTimeout(() => { window.location.href = "login.html"; }, 1200);
+          setTimeout(() => {
+            window.location.href = "login.html";
+          }, 1200);
           return false;
         }
         if (initResponse.status === 403 || initResponse.status === 429) {
-          let warn = initResponse.status === 429
-            ? "Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!"
-            : "Yêu cầu tải lên bị từ chối.";
-          if (typeof showToast === "function") showToast(warn, "warning", "Cảnh báo bảo mật");
+          let warn =
+            initResponse.status === 429
+              ? "Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!"
+              : "Yêu cầu tải lên bị từ chối.";
+          if (typeof showToast === "function")
+            showToast(warn, "warning", "Cảnh báo bảo mật");
           return false;
         }
         console.error("Không thể khởi tạo phiên tải lên cho:", file.name);
@@ -4392,6 +4462,7 @@ function setupDragAndDrop() {
             const formData = new FormData();
             formData.append("file", chunk, `chunk_${i}.part`);
             formData.append("chunkIndex", i);
+            await appendChunkChecksum(formData, chunk);
 
             const response = await fetch(
               `${baseUrl}/uploads/${sessionId}/chunk`,
@@ -4407,17 +4478,25 @@ function setupDragAndDrop() {
               break;
             } else {
               if (response.status === 401) {
-                if (typeof showToast === "function") showToast("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!", "error");
+                if (typeof showToast === "function")
+                  showToast(
+                    "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!",
+                    "error",
+                  );
                 localStorage.removeItem("jwt_token");
                 localStorage.removeItem("token");
-                setTimeout(() => { window.location.href = "login.html"; }, 1200);
+                setTimeout(() => {
+                  window.location.href = "login.html";
+                }, 1200);
                 return false;
               }
               if (response.status === 403 || response.status === 429) {
-                let warn = response.status === 429
-                  ? "Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!"
-                  : "Yêu cầu này bị từ chối.";
-                if (typeof showToast === "function") showToast(warn, "warning", "Cảnh báo bảo mật");
+                let warn =
+                  response.status === 429
+                    ? "Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!"
+                    : "Yêu cầu này bị từ chối.";
+                if (typeof showToast === "function")
+                  showToast(warn, "warning", "Cảnh báo bảo mật");
                 return false;
               }
               lastError = new Error(`HTTP ${response.status}`);
@@ -4787,6 +4866,7 @@ function setupDragAndDrop() {
       const formData = new FormData();
       formData.append("file", chunk, `chunk_${chunkIndex}.part`);
       formData.append("chunkIndex", chunkIndex);
+      await appendChunkChecksum(formData, chunk);
 
       const response = await fetch(`${baseUrl}/uploads/${sessionId}/chunk`, {
         method: "POST",
@@ -4796,17 +4876,25 @@ function setupDragAndDrop() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          if (typeof showToast === "function") showToast("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!", "error");
+          if (typeof showToast === "function")
+            showToast(
+              "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!",
+              "error",
+            );
           localStorage.removeItem("jwt_token");
           localStorage.removeItem("token");
-          setTimeout(() => { window.location.href = "login.html"; }, 1200);
+          setTimeout(() => {
+            window.location.href = "login.html";
+          }, 1200);
           throw new Error("401 Unauthorized");
         }
         if (response.status === 403 || response.status === 429) {
-          let warn = response.status === 429
-            ? "Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!"
-            : "Yêu cầu này bị từ chối.";
-          if (typeof showToast === "function") showToast(warn, "warning", "Cảnh báo bảo mật");
+          let warn =
+            response.status === 429
+              ? "Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!"
+              : "Yêu cầu này bị từ chối.";
+          if (typeof showToast === "function")
+            showToast(warn, "warning", "Cảnh báo bảo mật");
           throw new Error(warn);
         }
         let errorMsg = `Lỗi tải chunk ${chunkIndex + 1} (HTTP ${response.status})`;
@@ -5045,17 +5133,25 @@ function setupDragAndDrop() {
               break;
             } else {
               if (initResponse.status === 401) {
-                if (typeof showToast === "function") showToast("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!", "error");
+                if (typeof showToast === "function")
+                  showToast(
+                    "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!",
+                    "error",
+                  );
                 localStorage.removeItem("jwt_token");
                 localStorage.removeItem("token");
-                setTimeout(() => { window.location.href = "login.html"; }, 1200);
+                setTimeout(() => {
+                  window.location.href = "login.html";
+                }, 1200);
                 return;
               }
               if (initResponse.status === 403 || initResponse.status === 429) {
-                let warn = initResponse.status === 429
-                  ? "Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!"
-                  : "Yêu cầu tải lên bị từ chối.";
-                if (typeof showToast === "function") showToast(warn, "warning", "Cảnh báo bảo mật");
+                let warn =
+                  initResponse.status === 429
+                    ? "Bạn đang gửi quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau!"
+                    : "Yêu cầu tải lên bị từ chối.";
+                if (typeof showToast === "function")
+                  showToast(warn, "warning", "Cảnh báo bảo mật");
                 return;
               }
               let msg = `HTTP ${initResponse.status}`;
@@ -6091,12 +6187,20 @@ async function loadDashboardData(viewType = "home") {
       }
       return;
     } else if (response && !response.ok) {
-      if (window.currentFolderId && (response.status === 403 || response.status === 401)) {
+      if (
+        window.currentFolderId &&
+        (response.status === 403 || response.status === 401)
+      ) {
         renderRequestAccessScreen(window.currentFolderId, "folder");
         return;
       }
       const errData = await response.json().catch(() => ({}));
-      if (window.currentFolderId && errData && errData.message && errData.message.toLowerCase().includes("quyền")) {
+      if (
+        window.currentFolderId &&
+        errData &&
+        errData.message &&
+        errData.message.toLowerCase().includes("quyền")
+      ) {
         renderRequestAccessScreen(window.currentFolderId, "folder");
         return;
       }

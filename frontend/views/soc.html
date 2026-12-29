@@ -4,7 +4,7 @@
     <div class="soc-toolbar-left">
       <h3 class="soc-title">Giám sát An ninh &amp; Hiệu năng (SOC)</h3>
       <span class="soc-status-pill">
-        <span class="soc-status-dot"></span> WAF 2 Lớp: Đang bảo vệ
+        <span id="socConnection">Đang tải số liệu</span>
       </span>
     </div>
   </div>
@@ -14,7 +14,7 @@
     <!-- Card 1: Tổng tấn công đã chặn -->
     <div class="soc-kpi-card danger">
       <div class="soc-kpi-header">
-        <span class="soc-kpi-title">Tấn công đã chặn</span>
+        <span class="soc-kpi-title">Sự kiện WAF đã ghi nhận</span>
         <div class="soc-kpi-icon" style="background: #fef2f2; color: #ef4444">
           <i class="ph-fill ph-shield-warning"></i>
         </div>
@@ -41,23 +41,21 @@
       <div class="soc-kpi-num" id="socBlacklistedIps" style="color: #d97706">
         0 IP
       </div>
-      <div class="soc-kpi-desc">
-        Khóa tự động khi <b>&ge; 5 lần</b> gửi mã độc
-      </div>
+      <div class="soc-kpi-desc">5 vi phạm trong 10 phút · Khóa 5 phút</div>
     </div>
 
     <!-- Card 3: Kiểm tra mã băm SHA-256 -->
     <div class="soc-kpi-card primary">
       <div class="soc-kpi-header">
-        <span class="soc-kpi-title">Toàn vẹn File (SHA-256)</span>
+        <span class="soc-kpi-title">SHA-256 từng phần tải lên</span>
         <div class="soc-kpi-icon" style="background: #eff6ff; color: #2563eb">
           <i class="ph-fill ph-file-lock"></i>
         </div>
       </div>
       <div class="soc-kpi-num" id="socIntegrityRate" style="color: #2563eb">
-        100%
+        —
       </div>
-      <div class="soc-kpi-desc">Luồng Chunk Upload: <b>5.000 req/10s</b></div>
+      <div class="soc-kpi-desc" id="socCheckedChunks">Chưa kiểm tra</div>
     </div>
 
     <!-- Card 4: Tổng lưu lượng HTTP -->
@@ -71,7 +69,9 @@
       <div class="soc-kpi-num" id="socTotalRequests" style="color: #059669">
         0 req
       </div>
-      <div class="soc-kpi-desc">Nginx (Lớp 1) &bull; Spring WAF (Lớp 2)</div>
+      <div class="soc-kpi-desc">
+        Ngưỡng upload: <b>3.000 lượt/10 giây/IP</b>
+      </div>
     </div>
   </div>
 

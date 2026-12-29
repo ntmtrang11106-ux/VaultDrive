@@ -1,0 +1,13 @@
+[vaultdrive]
+enabled = true
+filter = vaultdrive
+logpath = /var/log/nginx/vaultdrive-lock.log tail
+backend = polling
+usedns = no
+# Spring Boot emits one lock after 5 qualifying events in 10 minutes.
+maxretry = 1
+findtime = 60
+bantime = 300
+bantime.increment = false
+ignoreip = 127.0.0.0/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7
+action = iptables-multiport[name=vaultdrive, port="80", protocol=tcp, chain=INPUT]

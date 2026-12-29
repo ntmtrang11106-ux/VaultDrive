@@ -16,7 +16,7 @@
   // Hỗ trợ cả khi chạy trực tiếp qua VS Code Live Server (port 5500) lẫn Nginx Reverse Proxy (port 80)
   var isLiveServer = window.location.port === "5500";
   var GRAFANA_BASE = isLiveServer ? "http://localhost:3000" : "";
-  var PROMETHEUS_BASE = isLiveServer ? "" : "";
+  var PROMETHEUS_BASE = isLiveServer ? "http://localhost:8080" : "";
   var resolvedDashboardPath = `${GRAFANA_BASE}/soc/d/vaultdrive-soc-main/vaultdrive-soc-and-performance-dashboard`;
 
   // 1. Tự động hỏi Grafana đường dẫn thực tế của Dashboard để không bao giờ bị "Dashboard not found"
@@ -70,7 +70,7 @@
     // Lazy-load nội dung từ file frontend/views/soc.html vào trong khung dashboard.html
     if (socContainer.innerHTML.trim() === "") {
       await resolveGrafanaDashboardUrl();
-      const resp = await fetch("views/soc.html");
+      const resp = await fetch("views/soc.html?v=5.1");
       if (resp.ok) {
         socContainer.innerHTML = await resp.text();
         bindSocEvents();
@@ -145,8 +145,9 @@
   async function fetchPrometheusMetrics() {
     try {
       const res = await fetch(`${PROMETHEUS_BASE}/actuator/prometheus`);
-      if (!res.ok) return;
+      if (!res.ok) throw new Error("Metrics unavailable");
       const text = await res.text();
+      if (!text.includes("vaultdrive_blocked_ips")) throw new Error("Missing SOC metrics");
 
       let totalBlocked = 0,
         sqli = 0,
@@ -154,7 +155,7 @@
         path = 0,
         ddos = 0,
         httpReqs = 0;
-      const ipMalicious = {};
+      let activeBlocks = null, checked = 0, passed = 0;
 
       for (const line of text.split("\n")) {
         if (line.startsWith("vaultdrive_security_events_total{")) {
@@ -165,12 +166,13 @@
             if (line.includes('type="XSS"')) xss += val;
             if (line.includes('type="Path Traversal"')) path += val;
             if (line.includes('type="HTTP Flood (DDoS)"')) ddos += val;
-
-            if (!line.includes('type="HTTP Flood (DDoS)"')) {
-              const m = line.match(/ip="([^"]+)"/);
-              if (m && m[1]) ipMalicious[m[1]] = (ipMalicious[m[1]] || 0) + val;
-            }
           }
+        }
+        const metric = line.match(/^vaultdrive_(blocked_ips|hash_check_total|hash_pass_total)(?:\{.*\})?\s+([^\s]+)/);
+        if (metric && Number.isFinite(Number(metric[2]))) {
+          if (metric[1] === "blocked_ips") activeBlocks = Number(metric[2]);
+          if (metric[1] === "hash_check_total") checked += Number(metric[2]);
+          if (metric[1] === "hash_pass_total") passed += Number(metric[2]);
         }
         if (
           line.startsWith("http_server_requests_seconds_count{") &&
@@ -181,13 +183,11 @@
         }
       }
 
-      const blacklistedCount = Object.values(ipMalicious).filter(
-        (v) => v >= 5,
-      ).length;
       const setTxt = (id, v) => {
         const el = document.getElementById(id);
         if (el) el.textContent = v;
       };
+      setTxt("socConnection", "Đã nhận số liệu từ Spring Boot");
 
       setTxt(
         "socTotalBlocked",
@@ -197,12 +197,21 @@
       setTxt("socCntXss", Math.round(xss));
       setTxt("socCntPath", Math.round(path));
       setTxt("socCntDdos", Math.round(ddos));
-      setTxt("socBlacklistedIps", blacklistedCount + " IP");
+      setTxt("socBlacklistedIps", activeBlocks === null ? "—" : activeBlocks + " IP");
+      setTxt("socIntegrityRate", checked > 0
+        ? (passed / checked).toLocaleString("vi-VN", {style:"percent", maximumFractionDigits:2})
+        : "—");
+      setTxt("socCheckedChunks", checked > 0 ? passed + "/" + checked + " phần khớp" : "Chưa kiểm tra");
       setTxt(
         "socTotalRequests",
         Math.round(httpReqs).toLocaleString("vi-VN") + " req",
       );
-    } catch (e) { }
+    } catch (e) {
+      const status = document.getElementById("socConnection");
+      if (status) status.textContent = "Chưa nhận được số liệu";
+      document.querySelectorAll("#socTotalBlocked, #socCntSqli, #socCntXss, #socCntPath, #socCntDdos, #socBlacklistedIps, #socTotalRequests, #socIntegrityRate, #socCheckedChunks")
+        .forEach(el => { el.textContent = "—"; });
+    }
   }
 
   window.openSocView = openSocView;

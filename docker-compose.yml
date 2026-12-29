@@ -46,11 +46,16 @@ services:
     container_name: springboot_app
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     dns:
       - 8.8.8.8
       - 1.1.1.1
     environment:
+      - VAULTDRIVE_TRUSTED_PROXY=nginx
+      - SPRING_SQL_INIT_MODE=${SOC_DEMO_INIT_MODE:-never}
+      - SPRING_SQL_INIT_DATA_LOCATIONS=file:/app/soc-demo.sql
+      - SPRING_SQL_INIT_ENCODING=UTF-8
+      - SPRING_JPA_DEFER_DATASOURCE_INITIALIZATION=true
       - TZ=Asia/Ho_Chi_Minh
       - SPRING_DATASOURCE_URL=jdbc:sqlserver://sqlserver_db:1433;databaseName=VaultDriveDB;encrypt=false;trustServerCertificate=true
       - SPRING_DATASOURCE_USERNAME=sa
@@ -69,6 +74,7 @@ services:
       - APP_FRONTEND_URL=${APP_FRONTEND_URL:-http://localhost}
     volumes:
       - ./uploads:/app/uploads
+      - ./init.sql:/app/soc-demo.sql:ro
     depends_on:
       sqlserver:
         condition: service_healthy
